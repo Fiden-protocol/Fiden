@@ -1,0 +1,8 @@
+import { start, ok, fdn, L, E6, NET, load, World, wit, usd } from '../lib/fiden.mjs';
+const P = L.LedgerParameters.initialParameters(); const f = await start(); const { w } = f; const n = (c) => Object.entries(P.normalizeFullness(c)).map(([k, v]) => k + ' ' + (v * 100).toFixed(1) + '%').join(', ');
+console.log('deploy with 11 circuits:', n(f.cost));
+const all = ['deposit', 'mint', 'repay', 'withdraw', 'liquidate', 'redeem', 'daily', 'post', 'claim', 'manage'];
+for (const cs of [all, all.slice(0, 9), all.slice(0, 7)]) { const w2 = new World(1_800_000_000 - (1_800_000_000 % 86400) + 3600); const C = await load('fiden'); const u = w2.user('x'); const ps = [1, 2, 3, 4].map((i) => w2.user('p' + i)); const id = (q) => C.mod.pureCircuits.idOf(q.secret); const d = await w2.deploy(C, [id(u), ps.map(id), 100000n, 500n, BigInt(Math.floor(w2.time / 86400)), usd(0.1), 1000n, BigInt(w2.time)], { witnesses: wit(u), circuits: cs }); console.log('circuits', cs.length, n(d.cost)); }
+// a private payment
+const a = w.user('a'), b = w.user('b'); await f.open(a, 30_000, 1000); { const pick = [...a.local.coins].find((c) => c.type === f.color); const [nl, inp] = a.local.spend(a.z, pick, 0); let offer = L.ZswapOffer.fromInput(inp, pick.type, pick.value); for (const [who, v] of [[b, 100n * E6], [a, pick.value - 100n * E6]]) { const c = L.createShieldedCoinInfo(f.color, v); offer = offer.merge(L.ZswapOffer.fromOutput(L.ZswapOutput.new(c, 0, who.z.coinPublicKey, who.z.encryptionPublicKey), c.type, c.value)); } const t = L.Transaction.fromParts(NET, offer); console.log('private payment fee', (Number(t.fees(P)) / 1e15).toFixed(3), 'DUST |', n(t.cost(P))); }
+process.exit(0);

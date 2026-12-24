@@ -1,0 +1,333 @@
+// PROTOTYPE for the Fiden whitepaper. Not audited, not for any public network.
+//
+// Units: NIGHT and FDN have 6 decimals. Debt, limits and losses are whole FDN. Income is in cents.
+// Price: USD per NIGHT x 10^8. Rate: hundredths of a percent per year. Index: the sum of all daily rates.
+//
+// Rule that keeps users out of each other's way: a user action changes only its own vault and
+// counters. Everything shared is changed once a day by `daily`, which anyone can call.
+pragma language_version 0.29;
+
+import CompactStandardLibrary;
+
+export struct Vault { coll: Uint<64>, debt: Uint<18>, owed: Uint<64>, mark: Uint<48> }
+export struct Day { open: Uint<48>, close: Uint<48> }
+export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, calm: Uint<8>, seen: Uint<8> }
+export struct Posts { count: Uint<8>, start: Uint<64>, p1: Uint<64>, p2: Uint<64>, d1: Uint<40>, d2: Uint<40>, id1: Bytes<32>, id2: Bytes<32> }
+export struct Marks { interest: Uint<64>, fees: Uint<64>, redeemed: Uint<64> }
+export struct Change { leaves: Bytes<32>, joins: Bytes<32>, ready: Uint<64> }
+
+// changed by users
+export ledger vaults: Map<Bytes<32>, Vault>;
+export ledger lent: Counter;          // whole FDN owed by all vaults
+export ledger redeemed: Counter;      // whole FDN ever redeemed
+export ledger lost: Counter;          // whole FDN ever lost in liquidations
+export ledger interestBig: Counter;   // interest ever paid: hundreds of FDN
+export ledger interestSmall: Counter; // and cents
+export ledger feesBig: Counter;       // redemption fees and penalties ever paid
+export ledger feesSmall: Counter;
+// changed once a day
+export ledger days: Map<Uint<32>, Day>;
+export ledger lastDay: Uint<32>;
+export ledger rate: Uint<16>;
+export ledger growth: Uint<64>;       // the growth limit
+export ledger limit: Uint<64>;        // what `mint` checks: the lower of growth limit and market limit
+export ledger buffer: Uint<64>;       // cents
+export ledger covered: Uint<64>;      // whole FDN of losses paid by the buffer
+export ledger founderDue: Uint<64>;   // cents
+export ledger marks: Marks;
+// prices
+export ledger prices: Map<Uint<32>, Price>;
+export ledger lastPrice: Uint<32>;
+export ledger posts: Posts;
+export ledger posters: Set<Bytes<32>>;
+// the few things a person controls
+export ledger founderKey: Bytes<32>;
+export ledger pausedUntil: Uint<64>;
+export ledger change: Change;
+// empty in version 1, so that version 2 can be added without a new token
+export ledger modules: Map<Bytes<32>, Uint<64>>;
+export ledger moduleUsed: Map<Bytes<32>, Counter>;
+
+witness secret(): Bytes<32>;
+witness divmod(n: Uint<200>, d: Uint<100>): [Uint<100>, Uint<100>];
+
+constructor(founder: Bytes<32>, feeders: Vector<4, Bytes<32>>, start: Uint<64>, startRate: Uint<16>, day: Uint<32>, price: Uint<64>, depth: Uint<40>, now: Uint<64>) {
+  founderKey = disclose(founder);
+  for (const f of feeders) { assert(!posters.member(disclose(f)), "same poster twice"); posters.insert(disclose(f)); }
+  growth = disclose(start); limit = disclose(start); rate = disclose(startRate); lastDay = disclose(day);
+  days.insert(disclose(day), Day { open: 0, close: disclose(startRate) as Uint<48> });
+  prices.insert(0, Price { price: disclose(price), prev: disclose(price), depth: disclose(depth), time: disclose(now), calm: 3, seen: 3 });
+}
+
+// ---------- helpers ----------
+circuit down(n: Uint<200>, d: Uint<100>): Uint<100> {
+  const [q, r] = disclose(divmod(n, d));
+  assert(r < d && q * d + r == n, "bad division");
+  return q;
+}
+circuit up(n: Uint<200>, d: Uint<100>): Uint<100> {
+  const [q, r] = disclose(divmod(n, d));
+  assert(r < d && q * d + r == n, "bad division");
+  return r == 0 ? q : (q + 1) as Uint<100>;
+}
+circuit min64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? a : b; }
+circuit max64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? b : a; }
+export pure circuit idOf(sk: Bytes<32>): Bytes<32> { return persistentHash<Vector<2, Bytes<32>>>([pad(32, "fiden:id"), sk]); }
+circuit me(): Bytes<32> { return disclose(idOf(secret())); }
+circuit clock(now: Uint<64>): Uint<64> {
+  const t = disclose(now);
+  assert(blockTimeGte(t) && blockTimeLte((t + 300) as Uint<64>), "wrong clock");
+  return t;
+}
+// A day record never changes, so an action stays valid until 2 hours after the day has ended.
+circuit dayOf(day: Uint<32>): Day {
+  const d = disclose(day);
+  assert(blockTimeGte((d * 86400) as Uint<64>) && blockTimeLt((d * 86400 + 93600) as Uint<64>), "wrong day");
+  return days.lookup(d);
+}
+// A price record never changes either. It can be used for 20 minutes.
+circuit freshPrice(k: Uint<32>): Price {
+  const p = prices.lookup(disclose(k));
+  assert(blockTimeLte((p.time + 1200) as Uint<64>), "price too old");
+  return p;
+}
+// Interest up to the end of the day, in millionths. rate/10,000 per year, 365 days: x 100/365 = 20/73.
+circuit owedAt(v: Vault, close: Uint<48>): Uint<64> {
+  assert(close >= v.mark, "a newer day was already used");
+  return (v.owed + up(v.debt * (close - v.mark) * 20, 73)) as Uint<64>;
+}
+circuit safe(coll: Uint<64>, total: Uint<64>, k: Uint<32>): [] {
+  const p = freshPrice(k);
+  assert(p.calm >= 3, "price not calm");
+  assert(coll * min64(p.price, p.prev) * 10 >= total * 2500000000, "below 250%");
+}
+// A counter takes at most 65,535 per step.
+circuit piece(n: Uint<18>, k: Uint<4>): Uint<16> {
+  const low = k * 65535;
+  if (n <= low) { return 0; }
+  const rest = (n - low) as Uint<18>;
+  return (rest > 65535 ? 65535 : rest) as Uint<16>;
+}
+circuit lentUp(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.increment(p); } } }
+circuit lentDown(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.decrement(p); } } }
+circuit color(): Bytes<32> { return tokenType(pad(32, "fiden:fdn"), kernel.self()); }
+circuit burn(coin: ShieldedCoinInfo, amount: Uint<100>): [] {
+  const c = disclose(coin);
+  assert(c.color == color(), "not FDN");
+  assert(c.value == amount, "wrong FDN amount");
+  receiveShielded(c);
+  sendImmediateShielded(c, shieldedBurnAddress(), c.value);
+}
+circuit mintTo(amount: Uint<64>, nonce: Bytes<32>): [] {
+  mintShieldedToken(pad(32, "fiden:fdn"), amount, disclose(nonce), left<ZswapCoinPublicKey, ContractAddress>(disclose(ownPublicKey())));
+}
+circuit split(micro: Uint<64>): [Uint<16>, Uint<16>] {
+  const cents = down(micro, 10000); const big = down(cents, 10000);
+  return [big as Uint<16>, (cents - big * 10000) as Uint<16>];
+}
+circuit addInterest(micro: Uint<64>): [] { const [b, s] = split(micro); if (b > 0) { interestBig.increment(b); } if (s > 0) { interestSmall.increment(s); } }
+circuit addFees(micro: Uint<64>): [] { const [b, s] = split(micro); if (b > 0) { feesBig.increment(b); } if (s > 0) { feesSmall.increment(s); } }
+
+// ---------- vault owner ----------
+export circuit deposit(amount: Uint<64>): [] {
+  const v = me(); const a = disclose(amount);
+  assert(a > 0, "nothing to add");
+  receiveUnshielded(nativeToken(), a);
+  const old = vaults.member(v) ? vaults.lookup(v) : default<Vault>;
+  assert(old.debt == 0 || a * 50 >= old.coll, "top-up below 2%");
+  vaults.insert(v, Vault { coll: (old.coll + a) as Uint<64>, debt: old.debt, owed: old.owed, mark: old.mark });
+}
+export circuit mint(amount: Uint<18>, nonce: Bytes<32>, day: Uint<32>, k: Uint<32>): [] {
+  const v = me(); const n = disclose(amount); const d = dayOf(day); const old = vaults.lookup(v); const cap = limit;
+  assert(blockTimeGte(pausedUntil), "new FDN is paused");
+  assert(lost.lessThan((covered + 1) as Uint<64>), "losses not covered");
+  assert(n > 0 && n <= cap && lent.lessThan((cap - n + 1) as Uint<64>), "debt ceiling reached");
+  const debt = old.debt + n;
+  assert(debt >= 100 && debt <= 250000, "debt must be 100 to 250,000 FDN");
+  // the day of minting counts as a full day
+  const owed = (owedAt(old, d.close) + up(n * (d.close - d.open) * 20, 73)) as Uint<64>;
+  safe(old.coll, (debt * 1000000 + owed) as Uint<64>, k);
+  vaults.insert(v, Vault { coll: old.coll, debt: debt as Uint<18>, owed: owed, mark: d.close });
+  lentUp(n);
+  mintTo((n * 1000000) as Uint<64>, nonce);
+}
+// Pays all interest up to today plus `amount` of the debt. Needs no price and no shared total.
+export circuit repay(amount: Uint<18>, coin: ShieldedCoinInfo, day: Uint<32>): [] {
+  const v = me(); const n = disclose(amount); const d = dayOf(day); const old = vaults.lookup(v);
+  const owed = owedAt(old, d.close);
+  // paying only the interest is possible once a day: after that there is nothing left to pay
+  assert(n <= old.debt && (n * 50 >= old.debt || (n == 0 && owed > 0)), "repay between 2% and all of the debt");
+  assert(n == old.debt || old.debt - n >= 100, "leave nothing, or at least 100 FDN");
+  assert(n > 0 || owed > 0, "nothing to repay");
+  burn(coin, n * 1000000 + owed);
+  vaults.insert(v, Vault { coll: old.coll, debt: (old.debt - n) as Uint<18>, owed: 0, mark: d.close });
+  lentDown(n);
+  addInterest(owed);
+}
+export circuit withdraw(amount: Uint<64>, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
+  const v = me(); const a = disclose(amount); const old = vaults.lookup(v);
+  assert(a > 0 && a <= old.coll, "more than the vault holds");
+  const coll = (old.coll - a) as Uint<64>;
+  if (old.debt > 0 || old.owed > 0) { safe(coll, (old.debt * 1000000 + owedAt(old, dayOf(day).close)) as Uint<64>, k); }
+  vaults.insert(v, Vault { coll: coll, debt: old.debt, owed: old.owed, mark: old.mark });
+  sendUnshielded(nativeToken(), a, right<ContractAddress, UserAddress>(disclose(to)));
+}
+
+// ---------- anyone ----------
+// The liquidator burns 104% of the debt that is closed and receives NIGHT worth 8% more than that.
+// If the vault holds too little, they receive everything and burn its value divided by 1.08.
+export circuit liquidate(vault: Bytes<32>, amount: Uint<18>, coin: ShieldedCoinInfo, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
+  const v = disclose(vault); const old = vaults.lookup(v); const p = freshPrice(k); const d = dayOf(day);
+  const owed = owedAt(old, d.close); const total = (old.debt * 1000000 + owed) as Uint<64>;
+  assert(total > 0, "no debt");
+  assert(p.seen >= 3, "price just returned");
+  assert(old.coll * max64(p.price, p.prev) < total * 200000000, "vault is healthy");
+  const worth = old.coll * p.price;
+  const all = old.debt <= 500 || worth < total * 150000000;
+  const want = disclose(amount);
+  assert(all || (want * 4 >= old.debt && want * 2 <= old.debt + 1), "close 25% to 50%");
+  const n = all ? old.debt : want;
+  const pay1 = up((n * 1000000 + owed) * 104, 100);
+  const short = pay1 * 108000000 > worth;
+  const pay = short ? up(worth, 108000000) : pay1;
+  const out = short ? old.coll : down(pay1 * 108000000, p.price) as Uint<64>;
+  burn(coin, pay);
+  const whole = down(pay, 1000000);
+  const paid = (whole >= n ? n : whole) as Uint<18>;
+  vaults.insert(v, Vault { coll: (old.coll - out) as Uint<64>, debt: (old.debt - n) as Uint<18>, owed: 0, mark: d.close });
+  lentDown(n);
+  const loss = (n - paid) as Uint<18>;
+  for (const i of 0 .. 4) { const x = piece(loss, i); if (x > 0) { lost.increment(x); } }
+  addFees((pay - paid * 1000000) as Uint<64>);
+  sendUnshielded(nativeToken(), out, right<ContractAddress, UserAddress>(disclose(to)));
+}
+// 1.005 FDN gives $1.00 of NIGHT from a vault, and $0.985 if that vault is at 300% or more.
+export circuit redeem(vault: Bytes<32>, amount: Uint<18>, coin: ShieldedCoinInfo, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
+  const v = disclose(vault); const n = disclose(amount); const old = vaults.lookup(v); const d = dayOf(day);
+  const kk = disclose(k); const p = prices.lookup(kk);
+  assert((p.seen >= 3 && blockTimeLte((p.time + 1200) as Uint<64>)) || (blockTimeGte((p.time + 2592000) as Uint<64>) && !prices.member((kk + 1) as Uint<32>)), "price too old");
+  assert(n > 0 && n <= old.debt && n * 10 >= old.debt, "redeem 10% to 100% of the debt");
+  assert(n == old.debt || old.debt - n >= 100, "leave nothing, or at least 100 FDN");
+  const owed = owedAt(old, d.close); const total = (old.debt * 1000000 + owed) as Uint<64>;
+  assert(old.coll * p.price >= total * 115000000, "liquidate this vault instead");
+  burn(coin, n * 1005000);
+  const high = max64(p.price, p.prev);
+  const usd = old.coll * high >= total * 300000000 ? n * 98500000000000 : n * 100000000000000;
+  const out = down(usd, high) as Uint<64>;
+  vaults.insert(v, Vault { coll: (old.coll - out) as Uint<64>, debt: (old.debt - n) as Uint<18>, owed: owed, mark: d.close });
+  lentDown(n);
+  for (const i of 0 .. 4) { const x = piece(n, i); if (x > 0) { redeemed.increment(x); } }
+  addFees((n * 5000) as Uint<64>);
+  sendUnshielded(nativeToken(), out, right<ContractAddress, UserAddress>(disclose(to)));
+}
+
+// ---------- once a day, by anyone ----------
+// The caller reports the counters. The contract accepts them only if they are right, with a small
+// margin so that people who use Fiden at the same moment do not block this.
+export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<48>, inSmall: Uint<48>, feBig: Uint<48>, feSmall: Uint<48>, losses: Uint<64>, k: Uint<32>): [] {
+  const d = disclose(day); const L = disclose(total); const R = disclose(out); const kk = disclose(k); const X = disclose(losses);
+  const ib = disclose(inBig); const is = disclose(inSmall); const fb = disclose(feBig); const fs = disclose(feSmall);
+  assert(blockTimeGte((d * 86400) as Uint<64>) && blockTimeLt((d * 86400 + 86400) as Uint<64>), "wrong day");
+  assert(d > lastDay, "already done today");
+  const room = (down(L, 50) + 1000) as Uint<64>;
+  assert(!lent.lessThan(L) && lent.lessThan((L + room) as Uint<64>), "wrong total debt");
+  assert(!redeemed.lessThan(R) && redeemed.lessThan((R + down(L, 1000) + 100) as Uint<64>), "wrong redemptions");
+  assert(!interestBig.lessThan(ib) && interestBig.lessThan((ib + 10) as Uint<64>), "wrong interest");
+  assert(!interestSmall.lessThan(is) && interestSmall.lessThan((is + 50000) as Uint<64>), "wrong interest");
+  assert(!feesBig.lessThan(fb) && feesBig.lessThan((fb + 10) as Uint<64>), "wrong fees");
+  assert(!feesSmall.lessThan(fs) && feesSmall.lessThan((fs + 50000) as Uint<64>), "wrong fees");
+  assert(!lost.lessThan(X) && lost.lessThan((X + 1) as Uint<64>), "wrong losses");
+  const m = marks; const oldRate = rate;
+
+  // 1. interest rate: follows redemptions, the sign that FDN is worth less than a dollar
+  const x = (R - m.redeemed) as Uint<64>;
+  const raised = x > 0 && x * 20 >= L ? oldRate + 100 : x > 0 && x * 100 >= L ? oldRate + 25 : oldRate as Uint<17>;
+  const lower = x * 1000 < L || x == 0;
+  const next = (lower ? (oldRate >= 305 ? oldRate - 5 : 300) : raised > 2000 ? 2000 : raised) as Uint<16>;
+  const last = days.lookup(lastDay);
+  const open = (last.close + oldRate * (d - lastDay - 1)) as Uint<48>; // missed days cost the old rate
+  days.insert(d, Day { open: open, close: (open + next) as Uint<48> });
+  rate = next; lastDay = d;
+
+  // 2. income: first losses, then buffer and founder
+  const interest = ib * 10000 + is; const fees = fb * 10000 + fs;
+  const newInterest = (interest - m.interest) as Uint<64>; const newFees = (fees - m.fees) as Uint<64>;
+  marks = Marks { interest: interest as Uint<64>, fees: fees as Uint<64>, redeemed: R };
+  const open1 = (X - covered) as Uint<64>;
+  const full = buffer >= L * 5;                              // 5% of all debt, in cents
+  // the founder earns only on the first 5% of interest, so nobody at Fiden gains from a higher rate
+  const mine = (open1 > 0 ? 0 : down(newInterest * (full ? 8 : 5) * 500, (next > 500 ? next : 500) * 10)) as Uint<64>;
+  const pot = (buffer + newFees + (newInterest - mine)) as Uint<64>;
+  const pays = min64(open1, down(pot, 100) as Uint<64>);
+  buffer = (pot - pays * 100) as Uint<64>;
+  covered = (covered + pays) as Uint<64>;
+  founderDue = (founderDue + mine) as Uint<64>;
+
+  // 3. debt ceiling: grows when it is used, shrinks when it is not, never above what the market can absorb
+  const g = growth;
+  const grown = down(g * (full ? 104 : 102), 100) as Uint<64>;
+  const cut = max64(down(g * 98, 100) as Uint<64>, min64(g, 100000));
+  const g2 = L * 10 >= g * 8 && open1 == 0 ? grown : L * 10 < g * 4 ? cut : g;
+  growth = g2;
+  const p = prices.lookup(kk);
+  assert(!prices.member((kk + 1) as Uint<32>), "there is a newer price");
+  limit = blockTimeLte((p.time + 3600) as Uint<64>) ? min64(g2, (p.depth * 4) as Uint<64>) : limit;
+}
+
+// ---------- prices ----------
+// There are four posters. Any three of them make one price, so one may lie and one may be silent.
+// The middle price counts. The third post stores it.
+circuit middle(a: Uint<64>, b: Uint<64>, c: Uint<64>): Uint<64> { return max64(min64(a, b), min64(max64(a, b), c)); }
+export circuit post(price: Uint<64>, depth: Uint<40>, now: Uint<64>): [] {
+  const id = me(); const p = disclose(price); const q = disclose(depth); const t = clock(now); const k = lastPrice; const s = prices.lookup(k); const r = posts;
+  assert(posters.member(id), "not a price poster");
+  assert(p > 0, "no price");
+  assert(t >= s.time + 300, "too soon");
+  const going = r.count > 0 && r.start > s.time && t <= r.start + 300;
+  if (!going) { posts = Posts { count: 1, start: t, p1: p, p2: 0, d1: q, d2: 0, id1: id, id2: default<Bytes<32>> }; }
+  else {
+    assert(id != r.id1 && id != r.id2, "already posted");
+    if (r.count == 1) { posts = Posts { count: 2, start: r.start, p1: r.p1, p2: p, d1: r.d1, d2: q, id1: r.id1, id2: id }; }
+    else {
+      const m = middle(r.p1, r.p2, p);
+      const stale = s.time + 3600 < t;
+      const lo = up(s.price * 90, 100) as Uint<64>; const hi = down(s.price * 110, 100) as Uint<64>;
+      const hit = !stale && (m < lo || m > hi);
+      const v = stale ? m : max64(lo, min64(hi, m));
+      const k2 = (k + 1) as Uint<32>;
+      prices.insert(k2, Price { price: v, prev: stale ? v : s.price, depth: middle(r.d1, r.d2, q) as Uint<40>, time: t,
+        calm: (hit || stale ? 0 : s.calm >= 3 ? 3 : s.calm + 1) as Uint<8>, seen: (stale ? 1 : s.seen >= 3 ? 3 : s.seen + 1) as Uint<8> });
+      if (k2 >= 50) { prices.remove((k2 - 50) as Uint<32>); }
+      lastPrice = k2;
+      posts = default<Posts>;
+    }
+  }
+}
+
+// ---------- founder ----------
+export circuit claim(cents: Uint<32>, nonce: Bytes<32>): [] {
+  const a = disclose(cents);
+  assert(me() == founderKey, "not the founder");
+  assert(a > 0 && a <= founderDue, "more than earned");
+  founderDue = (founderDue - a) as Uint<64>;
+  mintTo((a * 10000) as Uint<64>, nonce);
+}
+// Two powers in one function, to keep the contract small enough to deploy.
+// Same poster twice: stop NEW FDN for 10 days, then not again for 10 days. Everything else keeps working.
+// Two posters: replace the first by the second. Announced by the founder, done by anyone 7 days later.
+export circuit manage(leaves: Bytes<32>, joins: Bytes<32>, now: Uint<64>): [] {
+  const c = change; const a = disclose(leaves); const b = disclose(joins); const t = clock(now);
+  if (a == b) {
+    assert(me() == founderKey, "not the founder");
+    assert(pausedUntil == 0 || t >= pausedUntil + 864000, "too soon after the last pause");
+    pausedUntil = (t + 864000) as Uint<64>;
+  } else {
+    if (c.ready > 0 && c.leaves == a && c.joins == b && t >= c.ready) {
+      posters.remove(a); posters.insert(b); change = default<Change>;
+    } else {
+      assert(me() == founderKey, "not the founder");
+      assert(posters.member(a) && !posters.member(b), "wrong posters");
+      change = Change { leaves: a, joins: b, ready: (t + 604800) as Uint<64> };
+    }
+  }
+}

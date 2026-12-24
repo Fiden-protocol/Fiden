@@ -1,0 +1,14 @@
+# installed and built files
+node_modules/
+out/
+*.new.json
+
+# local files that are not part of the project
+.claude/
+CLAUDE.md
+private/
+marketing/
+.env
+.DS_Store
+Thumbs.db
+desktop.ini

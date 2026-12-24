@@ -1,0 +1,19 @@
+{
+  "name": "fiden",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Prototype of Fiden, a private overcollateralized dollar on Midnight. Not audited. Not for real funds.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "bash scripts/build.sh",
+    "test": "bash scripts/test.sh"
+  },
+  "dependencies": {
+    "@midnight-ntwrk/compact-runtime": "0.22.0",
+    "@midnightntwrk/ledger-v9": "1.0.2",
+    "@midnightntwrk/zkir-v2": "2.2.0",
+    "@midnightntwrk/zkir-v3": "3.2.1"
+  }
+}

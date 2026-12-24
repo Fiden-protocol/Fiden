@@ -1,0 +1,5 @@
+one step, any record of 20 minutes: profit possible at 6.5% of all moments, on 99% of all days
+two steps, next record: profit at settlement in 0 of 82617 moments, mean result -0.81%
+largest real fall in 20 minutes: -15.3% 2026-07-20T20:45:00.000Z
+largest real fall in 1 hour: -20.2% 2026-07-20T20:40:00.000Z
+largest real fall in 24 hours: -44.5% 2026-07-21T02:30:00.000Z

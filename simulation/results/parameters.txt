@@ -1,0 +1,8 @@
+30% on top of July, ratios 200/150         loss, share of all debt: mean 1.28% largest 1.70%
+30% on top of July, ratios 250/200         loss, share of all debt: mean 0.01% largest 0.03%
+50% in 1 hour, ratios 200/150              loss, share of all debt: mean 0.86% largest 1.08%
+50% in 1 hour, ratios 250/200              loss, share of all debt: mean 0.00% largest 0.00%
+60% in 1 hour, market multiple 16          loss, share of all debt: mean 2.03% largest 2.27%
+60% in 1 hour, market multiple 2           loss, share of all debt: mean 0.01% largest 0.03%
+60% in 1 hour, market multiple 4           loss, share of all debt: mean 0.47% largest 0.66%
+60% in 1 hour, market multiple 8           loss, share of all debt: mean 1.52% largest 1.70%

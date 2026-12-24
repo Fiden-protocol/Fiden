@@ -1,0 +1,6 @@
+days until the ceiling is 1,000,000: 117 | days until the market limit decides: 168
+after 287 days, mean of eight runs: debt 6,321,254 | interest 61,573 | development 14,995 | reserve 93,469 = 1.48% of all debt
+days with a reserve below 1%: 187 | first day with income for development: 132, 132, 132, 132, 132, 132, 132, 132
+largest debt above the ceiling: 49%
+constant debt 1,000,000 : reserve at 1% after 122 days, at 5% after 1095 days
+constant debt 5,000,000 : reserve at 1% after 122 days, at 5% after 1095 days

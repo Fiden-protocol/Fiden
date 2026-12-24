@@ -1,0 +1,36 @@
+50% fall in 1 hour                                           liquidation, FDN always for sale  loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 32% | taken over 0% | debt before 4.8M
+50% fall in 1 hour                                           liquidation, FDN scarce           loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 0% | debt before 4.8M
+50% fall in 1 hour                                           with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 15% | debt before 4.8M
+50% fall in 1 hour                                           with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 27% | debt before 4.8M
+50% fall in 1 hour, liquidators have a quarter of the money  liquidation, FDN always for sale  loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 29% | taken over 0% | debt before 4.8M
+50% fall in 1 hour, liquidators have a quarter of the money  liquidation, FDN scarce           loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 0% | debt before 4.8M
+50% fall in 1 hour, liquidators have a quarter of the money  with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 14% | debt before 4.8M
+50% fall in 1 hour, liquidators have a quarter of the money  with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 27% | debt before 4.8M
+50% fall in 1 hour, no owner reacts                          liquidation, FDN always for sale  loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 33% | taken over 0% | debt before 4.7M
+50% fall in 1 hour, no owner reacts                          liquidation, FDN scarce           loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 0% | debt before 4.7M
+50% fall in 1 hour, no owner reacts                          with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 15% | debt before 4.7M
+50% fall in 1 hour, no owner reacts                          with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 27% | debt before 4.7M
+50% fall in 1 hour, no prices for 6 hours                    liquidation, FDN always for sale  loss, share of all debt: mean 0.09% largest 0.16% | closed within 24 hours 17% | taken over 0% | debt before 4.8M
+50% fall in 1 hour, no prices for 6 hours                    liquidation, FDN scarce           loss, share of all debt: mean 0.01% largest 0.02% | closed within 24 hours 17% | taken over 0% | debt before 4.8M
+50% fall in 1 hour, no prices for 6 hours                    with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.01% largest 0.02% | closed within 24 hours 17% | taken over 11% | debt before 4.8M
+50% fall in 1 hour, no prices for 6 hours                    with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.02% largest 0.03% | closed within 24 hours 17% | taken over 23% | debt before 4.8M
+60% fall in 1 hour                                           liquidation, FDN always for sale  loss, share of all debt: mean 0.47% largest 0.66% | closed within 24 hours 29% | taken over 0% | debt before 4.8M
+60% fall in 1 hour                                           liquidation, FDN scarce           loss, share of all debt: mean 0.38% largest 0.60% | closed within 24 hours 19% | taken over 0% | debt before 4.8M
+60% fall in 1 hour                                           with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.01% | closed within 24 hours 19% | taken over 14% | debt before 4.8M
+60% fall in 1 hour                                           with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 27% | debt before 4.8M
+70% fall in 1 hour                                           liquidation, FDN always for sale  loss, share of all debt: mean 6.50% largest 6.86% | closed within 24 hours 27% | taken over 0% | debt before 4.8M
+70% fall in 1 hour                                           liquidation, FDN scarce           loss, share of all debt: mean 6.36% largest 7.28% | closed within 24 hours 21% | taken over 0% | debt before 4.8M
+70% fall in 1 hour                                           with takeovers, 10% spare NIGHT   loss, share of all debt: mean 2.92% largest 3.39% | closed within 24 hours 20% | taken over 14% | debt before 4.8M
+70% fall in 1 hour                                           with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.93% largest 1.13% | closed within 24 hours 19% | taken over 26% | debt before 4.8M
+70% fall in 24 hours                                         liquidation, FDN always for sale  loss, share of all debt: mean 5.50% largest 5.99% | closed within 24 hours 21% | taken over 0% | debt before 4.8M
+70% fall in 24 hours                                         liquidation, FDN scarce           loss, share of all debt: mean 3.89% largest 4.35% | closed within 24 hours 19% | taken over 0% | debt before 4.8M
+70% fall in 24 hours                                         with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.40% largest 0.58% | closed within 24 hours 19% | taken over 14% | debt before 4.8M
+70% fall in 24 hours                                         with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 26% | debt before 4.8M
+another 30% on top of the July fall                          liquidation, FDN always for sale  loss, share of all debt: mean 0.01% largest 0.03% | closed within 24 hours 34% | taken over 0% | debt before 4.2M
+another 30% on top of the July fall                          liquidation, FDN scarce           loss, share of all debt: mean 0.00% largest 0.01% | closed within 24 hours 19% | taken over 0% | debt before 4.2M
+another 30% on top of the July fall                          with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 14% | debt before 4.2M
+another 30% on top of the July fall                          with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00% | closed within 24 hours 19% | taken over 28% | debt before 4.2M
+real prices, March to December 2026                          liquidation, FDN always for sale  loss, share of all debt: mean 0.00% largest 0.00%
+real prices, March to December 2026                          liquidation, FDN scarce           loss, share of all debt: mean 0.00% largest 0.00%
+real prices, March to December 2026                          with takeovers, 10% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00%
+real prices, March to December 2026                          with takeovers, 20% spare NIGHT   loss, share of all debt: mean 0.00% largest 0.00%

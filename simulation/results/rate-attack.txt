@@ -1,0 +1,3 @@
+35% of all debt a day for 1 days: cost 0.175% of all debt | without limit 20.0% on day 1 | with limit 9.4% on day 7
+10% of all debt a day for 5 days: cost 0.250% of all debt | without limit 20.0% on day 5 | with limit 12.0% on day 9
+5% of all debt a day for 15 days: cost 0.375% of all debt | without limit 18.3% on day 15 | with limit 18.0% on day 15
