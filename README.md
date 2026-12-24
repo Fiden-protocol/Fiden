@@ -9,7 +9,7 @@ You lock NIGHT, the token of the [Midnight](https://midnight.network) blockchain
 > [!WARNING]
 > **This is a prototype.** It is not audited, it does not run on any public network, and it must not be used with real funds. There is no FDN token to buy. Anyone who offers one is not part of this project.
 
-- [Whitepaper, draft 3](docs/whitepaper/Fiden-whitepaper-draft-3.pdf) (12 pages): the full design
+- [Whitepaper](docs/whitepaper/Fiden-whitepaper.pdf) (12 pages): the full design
 - [Test report](docs/technical/test-report.md): what was tested, what was not, and the known weaknesses
 
 ## How it works
@@ -46,7 +46,7 @@ Privacy grows with the number of users. With only a few users, guessing is easy.
 |---|---|
 | Vaults, prices, debt limit, interest, liquidation, redemption | Built and tested offline |
 | Savings (version 2) | First part built and tested offline |
-| New rules of whitepaper draft 3 | **Not built yet** |
+| Newer rules of the whitepaper | **Not built yet** |
 | App, public testnet, audit, mainnet | Not started |
 
 The whitepaper is ahead of the code. The missing rules are redemption in two steps, takeover of unsafe vaults, the new interest curve, newer prices for liquidations, the new division of interest, and the orderly end. The [test report](docs/technical/test-report.md#differences-between-the-prototype-and-the-whitepaper) compares them one by one.

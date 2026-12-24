@@ -1,6 +1,6 @@
 # Test report: Fiden prototype
 
-23 December 2026. This report belongs to draft 3 of the [whitepaper](../whitepaper/Fiden-whitepaper-draft-3.pdf). It describes what was tested, how to repeat it, and what the tests do not show.
+23 December 2026. This report belongs to the [whitepaper](../whitepaper/Fiden-whitepaper.pdf). It describes what was tested, how to repeat it, and what the tests do not show.
 
 **The prototype is not audited and must not be used with real funds.**
 
