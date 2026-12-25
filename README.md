@@ -120,3 +120,5 @@ Questions, mistakes and ideas are welcome as an issue. Criticism of the design i
 ## License
 
 [MIT](LICENSE). You may use, change and share this project, also commercially, as long as you keep the license text. It comes without any warranty. The price data in `simulation/data` comes from Binance and is not covered by this license.
+
+The Fiden name and the logo files in `brand/` are not covered by the MIT license either. Please do not use them for another project or in a way that suggests a connection with Fiden.
