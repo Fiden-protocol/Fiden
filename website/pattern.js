@@ -100,11 +100,13 @@ const drawings = {
     ring(x, b, y, S, .45, .035, 24, .25, .03, 12, 24, 2);
   },
 
-  // 5. the numbers of the steps, cut out of a high version of the band; the ink runs from the first to the last number
+  // 5 and 6. the numbers of the steps and the big figures (data-text), cut out of a high version of the band;
+  // the ink runs from the first to the last one
   number(x, W, H, t, c) {
-    const n = +c.dataset.number, u = H / 210;
+    const n = +c.dataset.number, text = c.dataset.text ?? String(n), all = c.closest('.steps').children.length;
+    const u = c.dataset.text ? H / 110 : H / 210; // the figures are lower, so they show a smaller part of the band
     const wave = (y, a, len) => X => u * (y + a * Math.cos((X / u + n * 37) / len * TAU));
-    x.strokeStyle = ink(x, (1 - n) * W, 0, (5 - n) * W, H);
+    x.strokeStyle = ink(x, (1 - n) * W, 0, (all + 1 - n) * W, H);
     x.lineWidth = line();
     strip(x, W, wave(-8, 7, 90), wave(38, 8, 90), 44 * u, 12);
     strip(x, W, wave(38, 8, 90), wave(76, 6, 45), 52 * u, 10);
@@ -114,12 +116,12 @@ const drawings = {
     // keep only the part inside the number, and draw its edge
     const font = size => { x.font = '700 ' + size + 'px "Frank Ruhl Libre",Georgia,serif'; };
     font(100); font((H - 8) / x.measureText('1').actualBoundingBoxAscent * 100);
-    const left = x.measureText(n).actualBoundingBoxLeft + 1;
-    x.globalCompositeOperation = 'destination-in'; x.fillText(n, left, H - 3);
-    x.globalCompositeOperation = 'source-over'; x.lineWidth = 1; x.strokeText(n, left, H - 3);
+    const left = x.measureText(text).actualBoundingBoxLeft + 1;
+    x.globalCompositeOperation = 'destination-in'; x.fillText(text, left, H - 3);
+    x.globalCompositeOperation = 'source-over'; x.lineWidth = 1; x.strokeText(text, left, H - 3);
   },
 
-  // 8. a band that is not finished: all lines above step 1 (built), half of them above step 2 (next), and a few after that
+  // 10. a band that is not finished: all lines above step 1 (built), half of them above step 2 (next), and a few after that
   progress(x, W, H) {
     const u = H / 126, step = W / 5;
     const wave = (y, a, len) => X => u * (y + a * Math.cos(X / (len * u) * TAU));
@@ -135,6 +137,18 @@ const drawings = {
 
 const moving = ['rings', 'band'];
 
+// the button on the first screen stops the movement, and starts it again where it stopped
+const wake = [];
+let stopped = 0, lost = 0;
+const button = document.querySelector('.pause');
+button.hidden = still;
+button.addEventListener('click', () => {
+  if (stopped) { lost += performance.now() - stopped; stopped = 0; wake.forEach(ask => ask()); }
+  else stopped = performance.now();
+  button.textContent = stopped ? 'Play' : 'Pause';
+  button.ariaLabel = stopped ? 'Play the movement' : 'Pause the movement';
+});
+
 for (const c of document.querySelectorAll('canvas[data-pattern]')) {
   const name = c.dataset.pattern, x = c.getContext('2d'), moves = moving.includes(name) && !still;
   let visible = false, waiting = 0;
@@ -144,12 +158,13 @@ for (const c of document.querySelectorAll('canvas[data-pattern]')) {
     if (c.width !== (W * D | 0) || c.height !== (H * D | 0)) { c.width = W * D; c.height = H * D; }
     x.setTransform(D, 0, 0, D, 0, 0);
     x.clearRect(0, 0, W, H);
-    drawings[name](x, W, H, moves ? t / 1000 : 0, c);
-    if (moves && visible) ask();
+    drawings[name](x, W, H, moves ? ((stopped || t) - lost) / 1000 : 0, c);
+    if (moves && visible && !stopped) ask();
   };
   const ask = () => { waiting ||= requestAnimationFrame(draw); };
+  wake.push(ask);
   // the numbers need the font of the site
-  if (name === 'number') document.fonts.load('700 100px "Frank Ruhl Libre"', '1234').then(ask);
+  if (name === 'number') document.fonts.load('700 100px "Frank Ruhl Libre"', '0123456789%\u2013').then(ask);
   // draw when the size changes, and keep moving only while the pattern is on the screen
   new ResizeObserver(ask).observe(c);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) ask(); }).observe(c);

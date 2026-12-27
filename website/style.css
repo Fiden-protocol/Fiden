@@ -1,7 +1,7 @@
 @font-face{font-family:"Frank Ruhl Libre";src:url(fonts/frank-ruhl-libre.woff2) format("woff2");font-weight:300 900;font-display:swap}
 
 :root{
- --paper:#f3f7f4;--ink:#07241b;--green:#0b6a4b;
+ --paper:#f3f7f4;--ink:#07241b;--green:#0b6a4b;--grey:#5a6b64;
  --edge:clamp(20px,4.4vw,72px);      /* space at the left and right of the page */
  --space:clamp(96px,11vw,176px);     /* space between two sections */
  --gap:clamp(32px,6vw,96px);         /* space between two columns */
@@ -14,7 +14,7 @@
 
 *{box-sizing:border-box;margin:0}
 html{scroll-padding-top:var(--bar)}
-body{font:400 19px/1.55 "Frank Ruhl Libre",Georgia,serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+body{font:400 19px/1.55 "Frank Ruhl Libre",Georgia,serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased;font-kerning:none} /* the kerning of this font makes the space before w and v too narrow */
 a{color:inherit;text-decoration:none}
 a:focus-visible{outline:2px solid var(--green);outline-offset:4px}
 canvas{display:block;pointer-events:none}
@@ -64,6 +64,9 @@ h2+.lead{margin-top:22px}
 .text .cta{margin-top:28px}
 .text .facts{margin-top:auto;max-width:min(560px,39vw)}
 
+.pause{position:absolute;right:var(--edge);bottom:12px;z-index:1;padding:6px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--paper);border:1px solid var(--ink);cursor:pointer}
+.pause:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+
 /* 2. the problem */
 .problem{padding-top:calc(var(--space)*.8)}
 .band{width:calc(100% + 2*var(--edge));margin-left:calc(-1*var(--edge));height:clamp(84px,8.75vw,150px);margin-bottom:clamp(44px,5.5vw,88px)}
@@ -74,7 +77,7 @@ h2+.lead{margin-top:22px}
 .what canvas{width:100%;aspect-ratio:1.36}
 .what .facts{margin-top:clamp(48px,6vw,96px)}
 
-/* 4 and 7. rows: a title on the left and its text on the right, under a thin green line */
+/* 4, 8 and 9. rows: a title on the left and its text on the right, under a thin green line */
 .rows{margin-top:clamp(40px,5vw,80px)}
 .rows div{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);align-items:baseline;border-top:1px solid var(--green);padding:18px 0 clamp(26px,2.6vw,40px)}
 .rows div:last-child{padding-bottom:0}
@@ -91,25 +94,33 @@ h2+.lead{margin-top:22px}
 .steps p{margin-top:6px;font-size:18px;line-height:1.4;max-width:290px;text-wrap:balance}
 .note{margin-top:clamp(44px,5vw,80px)}
 
-/* 6. who sees what: the lines of both lists stand at the same height */
+/* 6. the numbers: like the steps, but with three lower and wider figures */
+.figures{grid-template-columns:repeat(3,1fr)}
+.figures canvas{height:clamp(56px,6.4vw,112px)}
+.figures h3{font-size:clamp(23px,1.8vw,29px)} /* small enough for one line, so that the texts below start at the same height */
+.figures p{max-width:350px}
+
+/* 7. who sees what: the lines of both lists stand at the same height */
 .lists{margin-top:clamp(40px,5vw,80px);display:grid;grid-template-columns:1fr 1fr;column-gap:var(--gap)}
 .lists div,.lists ul{display:grid;grid-template-rows:subgrid;grid-row:span 4}
 .lists ul{list-style:none;padding:0;margin-top:18px;grid-row:span 3}
 .lists li{border-top:1px solid var(--green);padding:14px 0 26px;text-wrap:balance}
 
-/* 8. roadmap: a band that is not finished yet, and the steps below it */
+/* 10. roadmap: a band that is not finished yet, and the steps below it */
 .progress{width:100%;height:clamp(84px,8.75vw,150px);margin-top:clamp(40px,5vw,80px)}
 .stages{list-style:none;padding:0;margin-top:clamp(20px,2vw,32px);display:grid;grid-template-columns:repeat(5,1fr);column-gap:28px}
 .stages li{border-top:1px solid var(--green);padding-top:12px}
 .stages .status{color:var(--green);font-weight:500}
-.stages p{font-size:18px;line-height:1.4}
+.stages .built{width:fit-content;padding:0 10px;color:#fff;background:var(--green)}
+.stages .todo{color:var(--grey)}
+.stages p{font-size:18px;line-height:1.4;text-wrap:balance}
 .stages h3{font-size:clamp(24px,1.8vw,29px);margin:clamp(14px,1.6vw,24px) 0 6px}
 
-/* 9. whitepaper */
+/* 11. whitepaper */
 .paper{border:solid var(--green);border-width:1px 0;padding:clamp(36px,4.4vw,68px) 0}
 .paper .cta{margin-top:28px;flex-wrap:wrap}
 
-/* 10. questions */
+/* 12. questions */
 details h3{font-size:clamp(24px,1.8vw,29px)}
 .split details{border-top:1px solid var(--green)}
 .split summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr 17px;gap:20px;align-items:center;padding:18px 0}
@@ -121,7 +132,7 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .split details p{max-width:520px;padding:0 0 30px;text-wrap:pretty}
 .split details a{text-decoration:underline;text-underline-offset:4px}
 
-/* 11. get updates: the first screen as in a mirror; the footer cuts off the ring */
+/* 13. get updates: the first screen as in a mirror; the footer cuts off the ring */
 .updates{position:relative;height:min(var(--h),calc(var(--s)*1.75));padding-left:60vw;display:flex;align-items:center;clip-path:inset(-100vh 0 0)}
 .updates canvas{position:absolute;left:calc(100vw - var(--cx) - var(--s)*1.05);top:calc(50% - var(--s)*1.05);width:calc(var(--s)*2.1);height:calc(var(--s)*2.1)}
 .updates .cta{margin-top:28px}
@@ -134,10 +145,17 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .foot nav a:hover{text-decoration:underline;text-underline-offset:6px}
 .foot p{grid-column:1/-1;text-wrap:balance}
 
+/* small laptops: the links stand closer together, so that they stay clear of the logo */
+@media (min-width:901px) and (max-width:1100px){
+ .bar nav{gap:18px;font-size:17px}
+}
+
 /* phones */
 @media (max-width:900px){
- /* --text = room for the text and the buttons, so that the ring always starts below them */
- :root{--bar:64px;--text:350px;--s:min(78vw,calc(var(--h)*.46));--cx:62vw;--cy:max(calc(var(--h)*.86),calc(var(--text) + var(--s)*1.05))}
+ :root{--bar:64px;--s:min(54vw,300px);--cx:62vw}
+ /* first screen: the text, the facts, and then a smaller ring */
+ .hero{height:auto;margin-bottom:0;display:flex;flex-direction:column}
+ .hero canvas{order:1;position:relative;top:0;flex:none;margin-top:28px}
  .bar{grid-template-columns:1fr auto}
  .bar nav{display:none}
  /* the menu: a plain list that covers the page */
@@ -156,7 +174,7 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
  .text p{margin-top:16px;max-width:510px}
  .text .cta{margin-top:20px}
  .text .btn{flex:1;padding:0 10px}
- .text .facts{display:none}
+ .text .facts{margin-top:32px;max-width:none;gap:20px}
  .split,.what .split{grid-template-columns:1fr;gap:20px}
  .facts.three{grid-template-columns:1fr}
  .what canvas{order:2;margin-top:28px}
@@ -167,7 +185,11 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
  .steps p{font-size:19px;max-width:330px}
  .lists{grid-template-columns:1fr}
  .lists div+div{margin-top:40px}
- .stages{grid-template-columns:1fr}
+ .figures{grid-template-columns:1fr}
+ .figures canvas{height:min(20vw,84px)}
+ .figures p{max-width:510px}
+ .progress{display:none} /* its lines only make sense above steps that stand side by side */
+ .stages{grid-template-columns:1fr;margin-top:40px}
  .stages li{padding-bottom:30px}
  .stages li:last-child{padding-bottom:0}
  .stages h3{margin:4px 0}
@@ -180,11 +202,7 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
  .foot img{height:29px}
  .foot nav{justify-content:flex-start}
 }
-@media (max-width:385px){
- :root{--text:378px}
-}
 @media (max-width:345px){
- :root{--text:470px}
  .text .cta{flex-wrap:wrap}
  .text .btn{flex-basis:100%}
 }

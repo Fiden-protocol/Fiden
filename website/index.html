@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fiden: a private dollar, backed in the open</title>
 <meta name="description" content="Fiden is a planned US dollar stablecoin for Midnight. Now a prototype, not live yet.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Fiden: a private dollar, backed in the open">
+<meta property="og:description" content="Fiden is a planned US dollar stablecoin for Midnight. Now a prototype, not live yet.">
+<!-- once the site has a domain, add the picture for shared links here, with its full address: <meta property="og:image" content="https://.../images/share.png"> -->
 <link rel="icon" href="images/favicon.svg">
 <link rel="stylesheet" href="style.css">
 <script src="pattern.js" defer></script>
@@ -14,7 +18,7 @@
 <a class="skip" href="#main">Skip to the text</a>
 
 <header class="bar">
- <nav aria-label="Main"><a href="#what">What it is</a><a href="#benefits">Benefits</a><a href="#how">How it works</a></nav>
+ <nav aria-label="Main"><a href="#what">What it is</a><a href="#benefits">Benefits</a><a href="#how">How it works</a><a href="#risks">Risks</a></nav>
  <a href="#top"><img src="images/logo.svg" alt="Fiden, to the top of the page" width="129" height="34"></a>
  <nav aria-label="More"><a href="#roadmap">Roadmap</a><a href="#whitepaper">Whitepaper</a><a class="btn" href="#updates">Get updates</a></nav>
  <details class="menu">
@@ -23,6 +27,7 @@
    <li><a href="#what">What it is</a></li>
    <li><a href="#benefits">Benefits</a></li>
    <li><a href="#how">How it works</a></li>
+   <li><a href="#risks">Risks</a></li>
    <li><a href="#roadmap">Roadmap</a></li>
    <li><a href="#whitepaper">Whitepaper</a></li>
    <li><a href="#updates">Get updates</a></li>
@@ -37,13 +42,14 @@
  <canvas data-pattern="rings" aria-hidden="true"></canvas>
  <div class="text">
   <h1>A private dollar, backed in the open</h1>
-  <p>Fiden is a planned US dollar stablecoin for Midnight. Now a prototype, not live yet.</p>
-  <div class="cta"><a class="btn" href="#updates">Get updates</a><a class="btn line" href="#whitepaper">Read the whitepaper</a></div>
+  <p>Fiden is a planned US dollar stablecoin for Midnight, backed by the NIGHT token and not by dollars in a bank. Now a prototype, not live yet.</p>
+  <div class="cta"><a class="btn" href="#updates">Get updates</a><a class="btn line" href="files/Fiden-whitepaper.pdf">Read the whitepaper</a></div>
   <dl class="facts">
    <div><dt>Hidden from others</dt><dd>What you hold, how much you pay, and whom you pay</dd></div>
    <div><dt>Open to everyone</dt><dd>The NIGHT that backs the coins, and the debt of every vault</dd></div>
   </dl>
  </div>
+ <button class="pause" type="button" aria-label="Pause the movement" hidden>Pause</button>
 </section>
 
 <!-- 2. The problem -->
@@ -55,7 +61,7 @@
    <p class="lead">With a normal stablecoin, anyone can look up what you hold and whom you pay. Cash and bank accounts do not have this problem.</p>
    <dl class="facts">
     <div><dt>You pay a shop</dt><dd>The shop can see your savings</dd></div>
-    <div><dt>A company pays a supplier</dt><dd>Its competitors can see what it buys, and at what price</dd></div>
+    <div><dt>A company pays a supplier</dt><dd>Its competitors can see whom it pays, and how much</dd></div>
    </dl>
   </div>
  </div>
@@ -72,7 +78,7 @@
  </div>
  <dl class="facts three">
   <div><dt>FDN, the coin</dt><dd>Aims to be worth one US dollar</dd></div>
-  <div><dt>NIGHT, the backing</dt><dd>Locked in public vaults that anyone can check</dd></div>
+  <div><dt>NIGHT, the backing</dt><dd>Midnight&rsquo;s own token, locked in public vaults. Its price goes up and down</dd></div>
   <div><dt>Midnight, the network</dt><dd>A blockchain that combines public and private data</dd></div>
  </dl>
 </section>
@@ -92,16 +98,27 @@
 <!-- 5. How it works -->
 <section id="how">
  <h2>Lock NIGHT, pay in private</h2>
+ <p class="lead">You will not have to sell your NIGHT to have dollars to spend. You lock it, and borrow FDN against it.</p>
  <ol class="steps" role="list">
   <li><canvas data-pattern="number" data-number="1" aria-hidden="true"></canvas><div><h3>Lock</h3><p>You will lock NIGHT in a public vault.</p></div></li>
-  <li><canvas data-pattern="number" data-number="2" aria-hidden="true"></canvas><div><h3>Issue</h3><p>The vault gives you FDN. With $250&nbsp;of NIGHT, you can issue up&nbsp;to&nbsp;100&nbsp;FDN.</p></div></li>
+  <li><canvas data-pattern="number" data-number="2" aria-hidden="true"></canvas><div><h3>Issue</h3><p>The vault gives you FDN. With $250&nbsp;of NIGHT, you can issue up&nbsp;to&nbsp;100&nbsp;FDN. Issuing less is&nbsp;safer.</p></div></li>
   <li><canvas data-pattern="number" data-number="3" aria-hidden="true"></canvas><div><h3>Pay</h3><p>You pay with FDN. The amount, the sender and the receiver stay hidden.</p></div></li>
-  <li><canvas data-pattern="number" data-number="4" aria-hidden="true"></canvas><div><h3>Get it back</h3><p>Return the FDN you borrowed, plus interest, and take your NIGHT back.</p></div></li>
+  <li><canvas data-pattern="number" data-number="4" aria-hidden="true"></canvas><div><h3>Get it back</h3><p>Return the FDN you borrowed, plus 3% to 20% interest a&nbsp;year, and take out the NIGHT in your&nbsp;vault.</p></div></li>
  </ol>
  <p class="lead note">You will not need a vault to use FDN. Someone can also simply pay you with it.</p>
 </section>
 
-<!-- 6. Who sees what -->
+<!-- 6. The numbers. The big figure is drawn from data-text; change aria-label with it. -->
+<section>
+ <h2>The planned numbers</h2>
+ <ul class="steps figures" role="list">
+  <li><canvas data-pattern="number" data-number="1" data-text="250%" role="img" aria-label="250%"></canvas><div><h3>How much do I need to lock?</h3><p>$250 of NIGHT for every 100&nbsp;FDN. That is also the smallest&nbsp;loan.</p></div></li>
+  <li><canvas data-pattern="number" data-number="2" data-text="200%" role="img" aria-label="200%"></canvas><div><h3>When is my vault in danger?</h3><p>Below this, others may close part or all of your vault, and you pay a penalty. If you borrow the maximum, a fall in NIGHT of just over 20% is&nbsp;enough.</p></div></li>
+  <li><canvas data-pattern="number" data-number="3" data-text="3&ndash;20%" role="img" aria-label="3 to 20%"></canvas><div><h3>What does borrowing cost?</h3><p>Interest per year. At 3%, borrowing 1,000&nbsp;FDN costs 30&nbsp;FDN a year. Issuing has no&nbsp;fee.</p></div></li>
+ </ul>
+</section>
+
+<!-- 7. Who sees what -->
 <section>
  <h2>Who sees what</h2>
  <div class="lists">
@@ -122,38 +139,58 @@
    </ul>
   </div>
  </div>
- <p class="lead note">Privacy grows with the number of users. With only a few users, guessing is easy.</p>
+ <p class="lead note">Privacy grows with the number of users. With only a few users, guessing is easy. And people who know your NIGHT address can see how much FDN you issued, but not where it&nbsp;went.</p>
 </section>
 
-<!-- 7. Near one dollar -->
+<!-- 8. Near one dollar: the incentives -->
 <section>
  <div class="split">
   <h2>What keeps it near one dollar</h2>
-  <p class="lead">FDN aims to be worth one&nbsp;US&nbsp;dollar. These rules will support that.</p>
+  <p class="lead">FDN does not depend on goodwill. The rules are made so that people earn money, or save it, by keeping Fiden healthy.</p>
  </div>
  <div class="rows">
-  <div><h3>More behind it than its value</h3><p>Every new FDN will need at least $2.50 of NIGHT.</p></div>
-  <div><h3>You can exchange it</h3><p>Anyone will be able to exchange FDN for about a dollar of NIGHT from a vault.</p></div>
-  <div><h3>Unsafe vaults are closed</h3><p>Below $2.00 of NIGHT per dollar of debt, anyone may close part or all of a vault for a reward.</p></div>
+  <div><h3>When FDN is below a dollar</h3><p>Anyone will be able to buy it cheaply, exchange it for about a dollar of NIGHT, and keep the difference. That buying pushes the price&nbsp;up.</p></div>
+  <div><h3>When FDN is above a dollar</h3><p>Vault owners can issue new FDN and sell it for more than they owe. That pushes the price down, although it can take some&nbsp;time.</p></div>
+  <div><h3>When many people exchange</h3><p>The interest goes up, which gives vault owners a reason to repay. Less FDN is then left in&nbsp;circulation.</p></div>
+  <div><h3>When a vault becomes unsafe</h3><p>Every new FDN needs at least $2.50 of NIGHT. Below $2.00 for each dollar of debt, anyone may close part or all of the vault and earn a reward of&nbsp;8%.</p></div>
+  <div><h3>For vault owners</h3><p>More NIGHT in a vault means less chance of a penalty. From $3.00 per dollar of debt, exchanging against it also pays 1.5% less, so others are chosen&nbsp;first.</p></div>
+  <div><h3>For the project</h3><p>It earns only from the lowest interest rate of 3%, and nothing while the reserve is small. Nobody at Fiden gains from a higher&nbsp;rate.</p></div>
  </div>
 </section>
 
-<!-- 8. Roadmap. When something changes: change the word in class="status" (Built, Next, Not started or Later).
+<!-- 9. Risks -->
+<section id="risks">
+ <div class="split">
+  <h2>What can go wrong</h2>
+  <p class="lead">Incentives help, but they are not a guarantee. These are the biggest risks.</p>
+ </div>
+ <div class="rows">
+  <div><h3>NIGHT can fall hard</h3><p>NIGHT is the only backing. In simulations, the system had no loss when NIGHT fell 50% in one hour. A fall of 70% cost up to 7.3% of all debt, and FDN could then be worth less than a&nbsp;dollar.</p></div>
+  <div><h3>You can lose part of your NIGHT</h3><p>If you borrow the maximum, your vault is unsafe once NIGHT falls more than 20%. Closing it costs you 8% to 12.3% of the debt that is closed. In 2026, NIGHT once fell 45% within a&nbsp;day.</p></div>
+  <div><h3>The price of NIGHT can be wrong</h3><p>It comes from four price posters. The founder runs one, and can replace another after 7&nbsp;days&rsquo; notice. Two dishonest posters together could make it possible to issue FDN without real&nbsp;backing.</p></div>
+  <div><h3>People hold the keys</h3><p>Two of three key holders together can change any rule of the&nbsp;contract.</p></div>
+  <div><h3>Software can have mistakes</h3><p>The contract has not been audited. Tests and audits make a mistake less likely, but never&nbsp;impossible.</p></div>
+ </div>
+ <p class="lead note">The simulations did not include panic, dishonest posters or a network that is too&nbsp;busy.</p>
+</section>
+
+<!-- 10. Roadmap. When something changes: change the word in class="status" (Built, Next, Not started or Later),
+     and the second class: "built" is a green label, "todo" is grey.
      The band above the steps is drawn in pattern.js, under "progress". -->
 <section id="roadmap">
  <h2>Where Fiden stands</h2>
  <canvas class="progress" data-pattern="progress" aria-hidden="true"></canvas>
  <ol class="stages" role="list">
-  <li><p class="status">Built</p><h3>Prototype</h3><p>The core of Fiden works in offline tests, and the whitepaper is public.</p></li>
-  <li><p class="status">Next</p><h3>Newer rules</h3><p>Some rules in the whitepaper are not in the code&nbsp;yet.</p></li>
-  <li><p class="status">Not started</p><h3>App, test network and audit</h3><p>A public test version, and a check by outside experts.</p></li>
-  <li><p class="status">Not started</p><h3>Mainnet</h3><p>Only possible once Midnight lets contracts hold NIGHT&nbsp;there.</p></li>
-  <li><p class="status">Later</p><h3>Version&nbsp;2</h3><p>Savings, and more kinds of&nbsp;collateral.</p></li>
+  <li><p class="status built">Built</p><h3>Prototype</h3><p>The core of Fiden works in offline tests, and the whitepaper is public.</p></li>
+  <li><p class="status">Next</p><h3>Newer rules</h3><p>Not in the code yet: two-step exchange, takeovers, fresher prices, the interest curve, the income split and the orderly&nbsp;end.</p></li>
+  <li><p class="status todo">Not started</p><h3>App, test network and audit</h3><p>A public test version, and a check by outside experts.</p></li>
+  <li><p class="status todo">Not started</p><h3>Mainnet</h3><p>Only possible once Midnight lets contracts hold NIGHT there, and NIGHT can move back to its&nbsp;markets.</p></li>
+  <li><p class="status todo">Later</p><h3>Version&nbsp;2</h3><p>Savings, and more kinds of&nbsp;collateral.</p></li>
  </ol>
  <p class="lead note">There are no dates yet.</p>
 </section>
 
-<!-- 9. Whitepaper -->
+<!-- 11. Whitepaper -->
 <section id="whitepaper">
  <div class="split paper">
   <h2>Do not take our word for it</h2>
@@ -164,22 +201,23 @@
  </div>
 </section>
 
-<!-- 10. Questions. The question with the word "open" is already open when the page loads. -->
+<!-- 12. Questions. The question with the word "open" is already open when the page loads. -->
 <section>
  <div class="split">
   <h2>Questions</h2>
   <div>
    <details><summary><h3>Is Fiden live?</h3></summary><p>No. It is a prototype. It has not been audited and does not run on any public network.</p></details>
    <details open><summary><h3>Can I buy FDN?</h3></summary><p>No. There is no FDN token to buy, and there will be no sale in advance. Anyone who offers one is not part of this project.</p></details>
-   <details><summary><h3>What if NIGHT falls hard?</h3></summary><p>In simulations, a fall of 50% in one hour caused no loss. After a fall of 70%, FDN could be worth less than a dollar.</p></details>
-   <details><summary><h3>Who controls Fiden?</h3></summary><p>The rules run without votes. The founder can pause new loans for 10&nbsp;days. Two of three key holders together can change the contract, and making that power smaller is a goal for later.</p></details>
+   <details><summary><h3>What will it cost?</h3></summary><p>Issuing FDN is free. Vault owners pay 3% to 20% interest a year, and it rises by at most one point a day. Exchanging FDN for NIGHT costs 0.5%, and you know the exact price only afterwards. Midnight also asks a small network fee in&nbsp;DUST.</p></details>
+   <details><summary><h3>How big can Fiden become?</h3></summary><p>It will start with a limit of 100,000&nbsp;FDN for everyone together. The limit then follows how much NIGHT the market can absorb. In December 2026, that would be about 5&nbsp;million&nbsp;FDN.</p></details>
+   <details><summary><h3>Who controls Fiden?</h3></summary><p>The rules run without votes. Three powers stay with people. The founder can pause new loans for 10&nbsp;days, and can replace a price poster after 7&nbsp;days&rsquo; notice. Two of three key holders together can change the contract. Making that last power smaller is a goal for&nbsp;later.</p></details>
    <details><summary><h3>How does the project earn money?</h3></summary><p>Only from a part of the interest that borrowers pay. It gets nothing while the reserve is below 1% of all debt.</p></details>
    <details><summary><h3>Can I help?</h3></summary><p>Yes. Questions, mistakes and ideas are welcome on <a href="https://github.com/Fiden-protocol/Fiden/issues">GitHub</a>. Criticism of the design is especially useful now.</p></details>
   </div>
  </div>
 </section>
 
-<!-- 11. Get updates -->
+<!-- 13. Get updates -->
 <section class="updates" id="updates">
  <canvas data-pattern="rings" aria-hidden="true"></canvas>
  <div>
@@ -194,7 +232,7 @@
 
 <footer class="foot">
  <a href="#top"><img src="images/logo.svg" alt="Fiden, to the top of the page" width="129" height="34"></a>
- <nav aria-label="Footer"><a href="#what">What it is</a><a href="#benefits">Benefits</a><a href="#how">How it works</a><a href="#roadmap">Roadmap</a><a href="#whitepaper">Whitepaper</a><a href="https://github.com/Fiden-protocol/Fiden">GitHub</a></nav>
+ <nav aria-label="Footer"><a href="#what">What it is</a><a href="#benefits">Benefits</a><a href="#how">How it works</a><a href="#risks">Risks</a><a href="#roadmap">Roadmap</a><a href="#whitepaper">Whitepaper</a><a href="https://github.com/Fiden-protocol/Fiden">GitHub</a></nav>
  <p>Fiden is a prototype. It has not been audited, it is not live, and there is no FDN token to buy.</p>
 </footer>
 </body>
