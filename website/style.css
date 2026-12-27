@@ -1,0 +1,190 @@
+@font-face{font-family:"Frank Ruhl Libre";src:url(fonts/frank-ruhl-libre.woff2) format("woff2");font-weight:300 900;font-display:swap}
+
+:root{
+ --paper:#f3f7f4;--ink:#07241b;--green:#0b6a4b;
+ --edge:clamp(20px,4.4vw,72px);      /* space at the left and right of the page */
+ --space:clamp(96px,11vw,176px);     /* space between two sections */
+ --gap:clamp(32px,6vw,96px);         /* space between two columns */
+ --bar:84px;
+ /* first screen: its height, and the size and middle of the ring */
+ --h:max(calc(100svh - var(--bar)),640px);
+ --s:min(37.5vw,calc(var(--h)*.68));
+ --cx:81.5vw;--cy:calc(var(--h)*.5);
+}
+
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:var(--bar)}
+body{font:400 19px/1.55 "Frank Ruhl Libre",Georgia,serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:2px solid var(--green);outline-offset:4px}
+canvas{display:block;pointer-events:none}
+main{overflow-x:clip}
+section{padding:calc(var(--space)/2) var(--edge)}
+h1,h2,h3{font-weight:400;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(46px,5.9vw,94px);line-height:.98}
+h2{font-size:clamp(38px,4vw,64px);line-height:1.02}
+h3{font-size:clamp(26px,2.4vw,38px);line-height:1.15;letter-spacing:-.01em}
+h2+.lead{margin-top:22px}
+.split>.lead{margin-top:0}
+.lead{font-size:21px;line-height:1.45;max-width:560px;text-wrap:balance}
+.skip{position:absolute;left:var(--edge);top:-60px;z-index:6;padding:10px 20px;background:var(--green);color:#fff}
+.skip:focus{top:20px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:var(--bar);padding:0 var(--edge);background:var(--paper)}
+.bar img{height:34px;width:auto;display:block}
+.bar nav{display:flex;gap:32px;font-size:18px}
+.bar nav:last-of-type{justify-content:flex-end;align-items:center}
+.bar nav a:not(.btn){padding:10px 0}
+.bar nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:6px}
+.menu{display:none}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;font-size:18px;font-weight:500;background:var(--green);color:#fff;white-space:nowrap}
+.btn.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.bar .btn{height:44px;padding:0 20px}
+.cta{display:flex;gap:12px}
+
+/* short facts under a thin green line */
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:28px;font-size:18px;line-height:1.4}
+.facts.three{grid-template-columns:repeat(3,1fr)}
+.facts div{border-top:1px solid var(--green);padding-top:12px}
+.facts dt{font-weight:500}
+.facts dd{margin:2px 0 0;text-wrap:pretty}
+
+/* two columns */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+
+/* 1. first screen */
+.hero{position:relative;padding:0;height:var(--h);margin-bottom:calc(var(--cy) + var(--s)*1.05 - var(--h))} /* the ring reaches below the first screen */
+.hero canvas{position:absolute;left:calc(var(--cx) - var(--s)*1.05);top:calc(var(--cy) - var(--s)*1.05);width:calc(var(--s)*2.1);height:calc(var(--s)*2.1)}
+.text{position:relative;height:100%;width:min(700px,100%);padding:clamp(32px,8.5vh,84px) 0 clamp(24px,5vh,48px) var(--edge);display:flex;flex-direction:column}
+.text h1{max-width:7.2em}
+.text p{max-width:min(510px,36vw);margin-top:22px;font-size:21px;line-height:1.45;text-wrap:pretty}
+.text .cta{margin-top:28px}
+.text .facts{margin-top:auto;max-width:min(560px,39vw)}
+
+/* 2. the problem */
+.problem{padding-top:calc(var(--space)*.8)}
+.band{width:calc(100% + 2*var(--edge));margin-left:calc(-1*var(--edge));height:clamp(84px,8.75vw,150px);margin-bottom:clamp(44px,5.5vw,88px)}
+.problem .facts{margin-top:clamp(36px,4vw,60px)}
+
+/* 3. what Fiden is */
+.what .split{grid-template-columns:1.12fr 1fr;align-items:center}
+.what canvas{width:100%;aspect-ratio:1.36}
+.what .facts{margin-top:clamp(48px,6vw,96px)}
+
+/* 4 and 7. rows: a title on the left and its text on the right, under a thin green line */
+.rows{margin-top:clamp(40px,5vw,80px)}
+.rows div{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);align-items:baseline;border-top:1px solid var(--green);padding:18px 0 clamp(26px,2.6vw,40px)}
+.rows div:last-child{padding-bottom:0}
+.rows h3{font-size:clamp(24px,1.8vw,29px)}
+.rows p{max-width:520px;text-wrap:balance}
+.rows.large div{padding:clamp(20px,2vw,30px) 0 clamp(36px,3.8vw,60px)}
+.rows.large h3{font-size:clamp(26px,2.4vw,38px)}
+.rows.large p{font-size:21px;line-height:1.45}
+
+/* 5. how it works: each number stands on the thin green line */
+.steps{list-style:none;padding:0;margin-top:clamp(40px,5vw,80px);display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.steps canvas{width:100%;height:clamp(150px,15vw,230px)}
+.steps div{border-top:1px solid var(--green);padding-top:16px}
+.steps p{margin-top:6px;font-size:18px;line-height:1.4;max-width:290px;text-wrap:balance}
+.note{margin-top:clamp(44px,5vw,80px)}
+
+/* 6. who sees what: the lines of both lists stand at the same height */
+.lists{margin-top:clamp(40px,5vw,80px);display:grid;grid-template-columns:1fr 1fr;column-gap:var(--gap)}
+.lists div,.lists ul{display:grid;grid-template-rows:subgrid;grid-row:span 4}
+.lists ul{list-style:none;padding:0;margin-top:18px;grid-row:span 3}
+.lists li{border-top:1px solid var(--green);padding:14px 0 26px;text-wrap:balance}
+
+/* 8. roadmap: a band that is not finished yet, and the steps below it */
+.progress{width:100%;height:clamp(84px,8.75vw,150px);margin-top:clamp(40px,5vw,80px)}
+.stages{list-style:none;padding:0;margin-top:clamp(20px,2vw,32px);display:grid;grid-template-columns:repeat(5,1fr);column-gap:28px}
+.stages li{border-top:1px solid var(--green);padding-top:12px}
+.stages .status{color:var(--green);font-weight:500}
+.stages p{font-size:18px;line-height:1.4}
+.stages h3{font-size:clamp(24px,1.8vw,29px);margin:clamp(14px,1.6vw,24px) 0 6px}
+
+/* 9. whitepaper */
+.paper{border:solid var(--green);border-width:1px 0;padding:clamp(36px,4.4vw,68px) 0}
+.paper .cta{margin-top:28px;flex-wrap:wrap}
+
+/* 10. questions */
+details h3{font-size:clamp(24px,1.8vw,29px)}
+.split details{border-top:1px solid var(--green)}
+.split summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:1fr 17px;gap:20px;align-items:center;padding:18px 0}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.split summary::after{content:"";height:17px;background:linear-gradient(var(--green),var(--green)) center/17px 1px no-repeat,linear-gradient(var(--green),var(--green)) center/1px 17px no-repeat} /* a thin plus */
+.split details[open] summary::after{background-size:17px 1px,0 0} /* a thin minus */
+.split summary:hover h3{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+.split details p{max-width:520px;padding:0 0 30px;text-wrap:pretty}
+.split details a{text-decoration:underline;text-underline-offset:4px}
+
+/* 11. get updates: the first screen as in a mirror; the footer cuts off the ring */
+.updates{position:relative;height:min(var(--h),calc(var(--s)*1.75));padding-left:60vw;display:flex;align-items:center;clip-path:inset(-100vh 0 0)}
+.updates canvas{position:absolute;left:calc(100vw - var(--cx) - var(--s)*1.05);top:calc(50% - var(--s)*1.05);width:calc(var(--s)*2.1);height:calc(var(--s)*2.1)}
+.updates .cta{margin-top:28px}
+
+/* footer */
+.foot{position:relative;border-top:1px solid var(--green);padding:40px var(--edge) 48px;display:grid;grid-template-columns:auto 1fr;gap:36px;align-items:center;font-size:18px}
+.foot img{height:34px;width:auto;display:block}
+.foot nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 32px}
+.foot nav a{padding:6px 0}
+.foot nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.foot p{grid-column:1/-1;text-wrap:balance}
+
+/* phones */
+@media (max-width:900px){
+ /* --text = room for the text and the buttons, so that the ring always starts below them */
+ :root{--bar:64px;--text:350px;--s:min(78vw,calc(var(--h)*.46));--cx:62vw;--cy:max(calc(var(--h)*.86),calc(var(--text) + var(--s)*1.05))}
+ .bar{grid-template-columns:1fr auto}
+ .bar nav{display:none}
+ /* the menu: a plain list that covers the page */
+ .menu{display:block}
+ .menu summary{list-style:none;cursor:pointer;font-size:18px;padding:10px 0}
+ .menu span+span,.menu[open] span{display:none}
+ .menu[open] span+span{display:inline}
+ .menu ul{position:fixed;inset:var(--bar) 0 0;overflow:auto;list-style:none;padding:20px var(--edge) 40px;background:var(--paper)}
+ .menu li a{display:block;padding:14px 0;border-bottom:1px solid var(--green);font-size:30px;line-height:1.2;letter-spacing:-.01em}
+ html:has(.menu[open]){overflow:hidden}
+ .bar img{height:29px}
+ .text{padding:30px var(--edge) 0}
+ h1{font-size:50px}
+ .text p,.lead{font-size:19px}
+ .text h1{max-width:none}
+ .text p{margin-top:16px;max-width:510px}
+ .text .cta{margin-top:20px}
+ .text .btn{flex:1;padding:0 10px}
+ .text .facts{display:none}
+ .split,.what .split{grid-template-columns:1fr;gap:20px}
+ .facts.three{grid-template-columns:1fr}
+ .what canvas{order:2;margin-top:28px}
+ .rows div,.rows.large div{grid-template-columns:1fr;gap:6px;padding:14px 0 30px}
+ .rows.large p{font-size:19px}
+ .steps{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:36px 28px} /* 2 by 2 on tablets, 1 column on phones */
+ .steps canvas{height:130px}
+ .steps p{font-size:19px;max-width:330px}
+ .lists{grid-template-columns:1fr}
+ .lists div+div{margin-top:40px}
+ .stages{grid-template-columns:1fr}
+ .stages li{padding-bottom:30px}
+ .stages li:last-child{padding-bottom:0}
+ .stages h3{margin:4px 0}
+ .stages p{font-size:19px}
+ .paper .btn{padding:0 18px}
+ .split details:first-child{margin-top:12px}
+ .updates{flex-direction:column;align-items:flex-start;height:auto;padding:calc(var(--space)/2) var(--edge) 0}
+ .updates canvas{order:2;flex:none;position:relative;top:0;left:calc(100vw - var(--cx) - var(--s)*1.05 - var(--edge));margin:24px 0 calc(var(--s)*-.4)}
+ .foot{grid-template-columns:1fr;gap:24px;padding:32px var(--edge) 40px}
+ .foot img{height:29px}
+ .foot nav{justify-content:flex-start}
+}
+@media (max-width:385px){
+ :root{--text:378px}
+}
+@media (max-width:345px){
+ :root{--text:470px}
+ .text .cta{flex-wrap:wrap}
+ .text .btn{flex-basis:100%}
+}

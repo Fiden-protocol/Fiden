@@ -61,6 +61,7 @@ The whitepaper is ahead of the code. The missing rules are redemption in two ste
 | [`simulation`](simulation) | Stress tests of the economic rules on real NIGHT prices, with data and results |
 | [`scripts`](scripts) | Build and test scripts |
 | [`docs`](docs) | Whitepaper and test report |
+| [`website`](website) | The website: plain HTML, CSS and JavaScript, without a build step. Download the folder and open `index.html` in a browser to see it |
 
 Start with `contracts/v1/fiden.compact`. The comments at the top explain the units and the main rule of the design. Two names differ from the whitepaper: the *reserve* is `buffer` in the code, and the income for *development* is `founderDue`.
 
@@ -121,4 +122,4 @@ Questions, mistakes and ideas are welcome as an issue. Criticism of the design i
 
 [MIT](LICENSE). You may use, change and share this project, also commercially, as long as you keep the license text. It comes without any warranty. The price data in `simulation/data` comes from Binance and is not covered by this license.
 
-The Fiden name and the logo files in `brand/` are not covered by the MIT license either. Please do not use them for another project or in a way that suggests a connection with Fiden.
+The Fiden name and the logo files in `brand/` and `website/images/` are not covered by the MIT license either. Please do not use them for another project or in a way that suggests a connection with Fiden. The font in `website/fonts` has its own license, the [SIL Open Font License](website/fonts/OFL.txt).
