@@ -1,7 +1,8 @@
 @font-face{font-family:"Frank Ruhl Libre";src:url(fonts/frank-ruhl-libre.woff2) format("woff2");font-weight:300 900;font-display:swap}
 
 :root{
- --paper:#f3f7f4;--ink:#07241b;--green:#0b6a4b;--grey:#5a6b64;
+ color-scheme:dark;
+ --paper:#000;--ink:#edf3ef;--green:#3fa883;--fill:#0b6a4b;--grey:#93a29b; /* --green: lines and small words; --fill: buttons and labels with white text */
  --edge:clamp(20px,4.4vw,72px);      /* space at the left and right of the page */
  --space:clamp(96px,11vw,176px);     /* space between two sections */
  --gap:clamp(32px,6vw,96px);         /* space between two columns */
@@ -27,7 +28,7 @@ h3{font-size:clamp(26px,2.4vw,38px);line-height:1.15;letter-spacing:-.01em}
 h2+.lead{margin-top:22px}
 .split>.lead{margin-top:0}
 .lead{font-size:21px;line-height:1.45;max-width:560px;text-wrap:balance}
-.skip{position:absolute;left:var(--edge);top:-60px;z-index:6;padding:10px 20px;background:var(--green);color:#fff}
+.skip{position:absolute;left:var(--edge);top:-60px;z-index:6;padding:10px 20px;background:var(--fill);color:#fff}
 .skip:focus{top:20px}
 
 /* top bar */
@@ -40,7 +41,7 @@ h2+.lead{margin-top:22px}
 .menu{display:none}
 
 /* buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;font-size:18px;font-weight:500;background:var(--green);color:#fff;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;font-size:18px;font-weight:500;background:var(--fill);color:#fff;white-space:nowrap}
 .btn.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .bar .btn{height:44px;padding:0 20px}
 .cta{display:flex;gap:12px}
@@ -111,7 +112,7 @@ h2+.lead{margin-top:22px}
 .stages{list-style:none;padding:0;margin-top:clamp(20px,2vw,32px);display:grid;grid-template-columns:repeat(5,1fr);column-gap:28px}
 .stages li{border-top:1px solid var(--green);padding-top:12px}
 .stages .status{color:var(--green);font-weight:500}
-.stages .built{width:fit-content;padding:0 10px;color:#fff;background:var(--green)}
+.stages .built{width:fit-content;padding:0 10px;color:#fff;background:var(--fill)}
 .stages .todo{color:var(--grey)}
 .stages p{font-size:18px;line-height:1.4;text-wrap:balance}
 .stages h3{font-size:clamp(24px,1.8vw,29px);margin:clamp(14px,1.6vw,24px) 0 6px}

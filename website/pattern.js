@@ -3,13 +3,13 @@
 
 const TAU = Math.PI * 2;
 
-// the lines are a little thinner on phones
-const line = () => innerWidth < 900 ? .55 : .72;
+// the lines are a little thinner on phones; much thinner looks dim on the black page
+const line = () => innerWidth < 900 ? .65 : .88;
 
 // the green to blue ink of every pattern
 function ink(x, x0, y0, x1, y1) {
   const g = x.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, '#0b6a4b'); g.addColorStop(.5, '#0d6f72'); g.addColorStop(1, '#23508f');
+  g.addColorStop(0, '#3cc08f'); g.addColorStop(.5, '#38b3b6'); g.addColorStop(1, '#6b9be6');
   return g;
 }
 
@@ -51,10 +51,10 @@ function strip(x, W, top, bottom, len, K, end = () => W + 2) {
   }
 }
 
-// the Fiden mark, pure black, with its middle at cx, cy
+// the Fiden mark, pure white, with its middle at cx, cy
 function mark(x, cx, cy, width) {
   const u = width / 209.6;
-  x.fillStyle = '#000';
+  x.fillStyle = '#fff';
   for (const [a, b] of [[0, 0], [32, 69], [0, 138.1]]) {
     x.beginPath(); x.roundRect(cx + (a - 104.8) * u, cy + (b - 88.7) * u, 177.6 * u, 39.3 * u, 5 * u); x.fill();
   }
