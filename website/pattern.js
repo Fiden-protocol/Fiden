@@ -6,6 +6,9 @@ const TAU = Math.PI * 2;
 // the lines are a little thinner on phones; much thinner looks dim on the black page
 const line = () => innerWidth < 900 ? .65 : .88;
 
+// how many dots of the screen go in one pixel of the page; more than 2 cannot be seen
+const dots = () => Math.min(devicePixelRatio, 2);
+
 // the green to blue ink of every pattern
 function ink(x, x0, y0, x1, y1) {
   const g = x.createLinearGradient(x0, y0, x1, y1);
@@ -15,14 +18,14 @@ function ink(x, x0, y0, x1, y1) {
 
 // one engraved ring: K lines that swing between an outer and an inner wavy edge
 // (ro, ao, no) = outer radius, height of its waves, number of waves; (ri, ai, ni) = the same for the inner edge
-// w = how often each line swings, rot = how far the edges have turned
+// w = how often each line swings
 const N = 1800, cos = [], sin = [], mid = [], half = [], ws = [], wc = [];
 for (let i = 0; i <= N; i++) { cos[i] = Math.cos(i / N * TAU); sin[i] = Math.sin(i / N * TAU); }
 
-function ring(x, cx, cy, S, ro, ao, no, ri, ai, ni, w, K, rot = 0) {
-  // first everything that is the same for all lines of this ring, so that moving rings cost little
+function ring(x, cx, cy, S, ro, ao, no, ri, ai, ni, w, K) {
+  // first everything that is the same for all lines of this ring
   for (let i = 0; i <= N; i++) {
-    const th = i / N * TAU, o = ro + ao * Math.cos(no * (th + rot)), n = ri + ai * Math.cos(ni * (th + rot));
+    const th = i / N * TAU, o = ro + ao * Math.cos(no * th), n = ri + ai * Math.cos(ni * th);
     mid[i] = S * (o + n) / 2; half[i] = S * (o - n) / 2; ws[i] = Math.sin(w * th); wc[i] = Math.cos(w * th);
   }
   for (let k = 0; k < K; k++) {
@@ -51,6 +54,30 @@ function strip(x, W, top, bottom, len, K, end = () => W + 2) {
   }
 }
 
+// The moving patterns have too many lines to draw again for every frame: on a phone, scrolling would stutter.
+// So their lines are drawn once, on a picture that is not on the page, and each frame only turns or shifts that picture.
+// The picture is made again when its size changes. The two rings on the page have the same size, so they share their pictures.
+// It has 1.5 times as many dots as the screen: with fewer, thin lines get soft when they turn, and with more, they get grainy.
+const kept = {};
+function picture(name, W, H, draw) {
+  const old = kept[name];
+  if (old && old.dots === dots() && Math.abs(old.W - W) <= 1 && Math.abs(old.H - H) <= 1) return old.canvas;
+  const D = Math.min(1.5 * dots(), 4000 / Math.sqrt(W * H)); // not too big for the memory on very large screens
+  const canvas = document.createElement('canvas'), x = canvas.getContext('2d');
+  canvas.width = Math.ceil(W * D); canvas.height = Math.ceil(H * D);
+  x.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  x.lineWidth = line();
+  draw(x);
+  kept[name] = { W, H, dots: dots(), canvas };
+  return canvas;
+}
+
+// gives everything that is already on the canvas the ink, which stays in its place while the lines move
+function colour(x, W, H, ink) {
+  x.globalCompositeOperation = 'source-in'; x.fillStyle = ink; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'source-over';
+}
+
 // the Fiden mark, pure white, with its middle at cx, cy
 function mark(x, cx, cy, width) {
   const u = width / 209.6;
@@ -62,26 +89,37 @@ function mark(x, cx, cy, width) {
 
 const drawings = {
   // 1. first screen: the ring fills its canvas, and style.css decides where the canvas stands
+  // the two outer rings turn one way, the two inner rings the other way
   rings(x, W, H, t) {
-    const S = W / 2.1, cx = W / 2, cy = H / 2, m = t * .05;
-    x.strokeStyle = ink(x, cx - S, cy - S * .5, cx + S * .7, cy + S * .6);
-    x.lineWidth = line();
-    ring(x, cx, cy, S, 1.0, .045, 12, .80, .05, 12, 36, 16, m);
-    ring(x, cx, cy, S, .80, .05, 12, .60, .035, 24, 24, 18, m);
-    ring(x, cx, cy, S, .585, .035, 24, .44, .03, 12, 36, 12, -m);
-    ring(x, cx, cy, S, .42, .03, 12, .335, .012, 24, 48, 8, -m);
+    const S = W / 2.1, cx = W / 2, cy = H / 2, m = t * .05, I = S * 1.26;
+    const outer = picture('outer', W, H, p => {
+      ring(p, cx, cy, S, 1.0, .045, 12, .80, .05, 12, 36, 16);
+      ring(p, cx, cy, S, .80, .05, 12, .60, .035, 24, 24, 18);
+    });
+    const inner = picture('inner', I, I, p => {
+      ring(p, I / 2, I / 2, S, .585, .035, 24, .44, .03, 12, 36, 12);
+      ring(p, I / 2, I / 2, S, .42, .03, 12, .335, .012, 24, 48, 8);
+    });
+    x.save();
+    x.translate(cx, cy);
+    x.rotate(-m); x.drawImage(outer, -cx, -cy, W, H);
+    x.rotate(2 * m); x.drawImage(inner, -I / 2, -I / 2, I, I);
+    x.restore();
+    colour(x, W, H, ink(x, cx - S, cy - S * .5, cx + S * .7, cy + S * .6));
     mark(x, cx, cy, S * .34);
   },
 
-  // 2. the band across the page
+  // 2. the band across the page: all its waves fit a whole number of times in 240 units, so after that distance it starts again
   band(x, W, H, t) {
-    const u = H / 126, m = t * 12;
-    const wave = (y, a, len, move) => X => u * (y + a * Math.cos((X + move) / (len * u) * TAU));
-    x.strokeStyle = ink(x, 0, 0, W, 0);
-    x.lineWidth = line();
-    strip(x, W, wave(9, 8, 120, m), wave(59, 9, 120, m), 48 * u, 12);
-    strip(x, W, wave(59, 9, 120, m), wave(91, 6, 60, m), 60 * u, 10);
-    strip(x, W, wave(96, 6, 60, m), wave(121, 4, 120, m), 40 * u, 7);
+    const u = H / 126, again = 240 * u, L = W + again;
+    const wave = (y, a, len) => X => u * (y + a * Math.cos(X / (len * u) * TAU));
+    const long = picture('band', L, H, p => {
+      strip(p, L, wave(9, 8, 120), wave(59, 9, 120), 48 * u, 12);
+      strip(p, L, wave(59, 9, 120), wave(91, 6, 60), 60 * u, 10);
+      strip(p, L, wave(96, 6, 60), wave(121, 4, 120), 40 * u, 7);
+    });
+    x.drawImage(long, -(t * 12 % again), 0, L, H);
+    colour(x, W, H, ink(x, 0, 0, W, 0));
   },
 
   // 3. a closed ring (private) and an open ring (public); Fiden is where they meet
@@ -138,33 +176,38 @@ const moving = ['rings', 'band'];
 
 // the button on the first screen stops the movement, and starts it again where it stopped (menu.js also looks at "stopped")
 const wake = [];
-let stopped = 0, lost = 0;
+let stopped = false;
 const button = document.querySelector('.pause');
 button.hidden = false;
 button.addEventListener('click', () => {
-  if (stopped) { lost += performance.now() - stopped; stopped = 0; wake.forEach(ask => ask()); }
-  else stopped = performance.now();
+  stopped = !stopped;
+  if (!stopped) wake.forEach(ask => ask());
   button.textContent = stopped ? 'Play' : 'Pause';
   button.ariaLabel = stopped ? 'Play the movement' : 'Pause the movement';
 });
 
 for (const c of document.querySelectorAll('canvas[data-pattern]')) {
   const name = c.dataset.pattern, x = c.getContext('2d'), moves = moving.includes(name);
-  let visible = false, waiting = 0;
-  const draw = t => {
+  let visible = false, waiting = 0, time = 0, last = 0;
+  const draw = now => {
     waiting = 0;
-    const D = Math.min(devicePixelRatio, 2), W = c.clientWidth, H = c.clientHeight;
+    // each pattern has its own clock, which only runs while the pattern moves on the screen. So it never leaps:
+    // not after a slow frame, and not when it comes back on the screen
+    const goes = moves && visible && !stopped;
+    if (goes && last) time += Math.min(50, Math.max(0, now - last)) / 1000;
+    last = goes ? now : 0;
+    const D = dots(), W = c.clientWidth, H = c.clientHeight;
     if (c.width !== (W * D | 0) || c.height !== (H * D | 0)) { c.width = W * D; c.height = H * D; }
     x.setTransform(D, 0, 0, D, 0, 0);
     x.clearRect(0, 0, W, H);
-    drawings[name](x, W, H, moves ? ((stopped || t) - lost) / 1000 : 0, c);
-    if (moves && visible && !stopped) ask();
+    drawings[name](x, W, H, time, c);
+    if (goes) ask();
   };
   const ask = () => { waiting ||= requestAnimationFrame(draw); };
-  wake.push(ask);
+  if (moves) wake.push(ask);
   // the numbers need the font of the site
   if (name === 'number') document.fonts.load('700 100px "Frank Ruhl Libre"', '0123456789%\u2013').then(ask);
   // draw when the size changes, and keep moving only while the pattern is on the screen
   new ResizeObserver(ask).observe(c);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && moves) ask(); }).observe(c);
+  new IntersectionObserver(list => { visible = list.at(-1).isIntersecting; if (visible && moves) ask(); }).observe(c);
 }
