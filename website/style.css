@@ -78,7 +78,7 @@ h2+.lead{margin-top:22px}
 .what canvas{width:100%;aspect-ratio:1.36}
 .what .facts{margin-top:clamp(48px,6vw,96px)}
 
-/* 4, 8 and 9. rows: a title on the left and its text on the right, under a thin green line */
+/* 4 and 9. rows: a title on the left and its text on the right, under a thin green line */
 .rows{margin-top:clamp(40px,5vw,80px)}
 .rows div{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);align-items:baseline;border-top:1px solid var(--green);padding:18px 0 clamp(26px,2.6vw,40px)}
 .rows div:last-child{padding-bottom:0}
@@ -106,6 +106,18 @@ h2+.lead{margin-top:22px}
 .lists div,.lists ul{display:grid;grid-template-rows:subgrid;grid-row:span 4}
 .lists ul{list-style:none;padding:0;margin-top:18px;grid-row:span 3}
 .lists li{border-top:1px solid var(--green);padding:14px 0 26px;text-wrap:balance}
+
+/* 8. near one dollar: the price as a wave around a straight line, with the text for "above" over it and for "below" under it */
+.above,.below{width:calc(50% - var(--gap)/2)}
+.above{margin-top:clamp(40px,5vw,80px)}
+.below{margin-left:auto}
+.peg h3{font-size:clamp(24px,1.8vw,29px)}
+.peg h3+p{margin-top:6px;max-width:520px;text-wrap:balance}
+.price{position:relative;width:calc(100% + 2*var(--edge));margin:clamp(12px,1.6vw,24px) calc(-1*var(--edge))}
+.price canvas{width:100%;height:clamp(200px,20vw,330px)}
+.price span{position:absolute;inset:0 auto 0 0;display:flex;align-items:center;padding:0 clamp(48px,7vw,110px) 0 var(--edge);background:linear-gradient(to left,transparent,var(--paper) clamp(36px,6vw,96px));font-size:clamp(26px,2.4vw,38px)} /* the wave comes out of the dark behind "$1" */
+.peg .facts{margin-top:clamp(48px,6vw,96px)}
+.facts.four{grid-template-columns:repeat(4,1fr)}
 
 /* 10. roadmap: a band that is not finished yet, and the steps below it */
 .progress{width:100%;height:clamp(84px,8.75vw,150px);margin-top:clamp(40px,5vw,80px)}
@@ -178,6 +190,8 @@ summary:focus-visible{outline:2px solid var(--green);outline-offset:2px}
  .text .facts{margin-top:32px;max-width:none;gap:20px}
  .split,.what .split{grid-template-columns:1fr;gap:20px}
  .facts.three{grid-template-columns:1fr}
+ .facts.four{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))} /* 2 by 2 on tablets, 1 column on phones */
+ .above,.below{width:auto}
  .what canvas{order:2;margin-top:28px}
  .rows div,.rows.large div{grid-template-columns:1fr;gap:6px;padding:14px 0 30px}
  .rows.large p{font-size:19px}

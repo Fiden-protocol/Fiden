@@ -139,31 +139,25 @@
    </ul>
   </div>
  </div>
- <p class="lead note">Privacy grows with the number of users. With only a few users, guessing is easy. And people who know your NIGHT address can see how much FDN you issued, but not where it&nbsp;went.</p>
 </section>
 
-<!-- 8. Near one dollar: the incentives -->
-<section>
- <div class="split">
-  <h2>What keeps it near one dollar</h2>
-  <p class="lead">FDN does not depend on goodwill. The rules are made so that people earn money, or save it, by keeping Fiden healthy.</p>
- </div>
- <div class="rows">
-  <div><h3>When FDN is below a dollar</h3><p>Anyone will be able to buy it cheaply, exchange it for about a dollar of NIGHT, and keep the difference. That buying pushes the price&nbsp;up.</p></div>
-  <div><h3>When FDN is above a dollar</h3><p>Vault owners can issue new FDN and sell it for more than they owe. That pushes the price down, although it can take some&nbsp;time.</p></div>
-  <div><h3>When many people exchange</h3><p>The interest goes up, which gives vault owners a reason to repay. Less FDN is then left in&nbsp;circulation.</p></div>
-  <div><h3>When a vault becomes unsafe</h3><p>Every new FDN needs at least $2.50 of NIGHT. Below $2.00 for each dollar of debt, anyone may close part or all of the vault and earn a reward of&nbsp;8%.</p></div>
-  <div><h3>For vault owners</h3><p>More NIGHT in a vault means less chance of a penalty. From $3.00 per dollar of debt, exchanging against it also pays 1.5% less, so others are chosen&nbsp;first.</p></div>
-  <div><h3>For the project</h3><p>It earns only from the lowest interest rate of 3%, and nothing while the reserve is small. Nobody at Fiden gains from a higher&nbsp;rate.</p></div>
- </div>
+<!-- 8. Near one dollar: the incentives. The wave is the price of FDN, and the straight line is one dollar; both are drawn in pattern.js, under "dollar". -->
+<section class="peg">
+ <h2>What keeps it near one dollar</h2>
+ <div class="above"><h3>When FDN is above a dollar</h3><p>Vault owners can issue new FDN and sell it for more than they owe. That pushes the price down, but it can take some&nbsp;time.</p></div>
+ <div class="price"><canvas data-pattern="dollar" role="img" aria-label="The price of FDN moves above and below one dollar"></canvas><span aria-hidden="true">$1</span></div>
+ <div class="below"><h3>When FDN is below a dollar</h3><p>Anyone will be able to buy it cheaply and exchange it for about a dollar of NIGHT. That pushes the price&nbsp;up.</p></div>
+ <dl class="facts four">
+  <div><dt>When many people exchange</dt><dd>The interest goes up, which gives vault owners a reason to&nbsp;repay.</dd></div>
+  <div><dt>When a vault becomes unsafe</dt><dd>Anyone may close part or all of it, and earn a reward of&nbsp;8%.</dd></div>
+  <div><dt>For vault owners</dt><dd>More NIGHT in a vault means less chance of a&nbsp;penalty.</dd></div>
+  <div><dt>For the project</dt><dd>It earns only from the lowest rate of 3%, so nobody at Fiden gains from a higher&nbsp;rate.</dd></div>
+ </dl>
 </section>
 
 <!-- 9. Risks -->
 <section id="risks">
- <div class="split">
-  <h2>What can go wrong</h2>
-  <p class="lead">Incentives help, but they are not a guarantee. These are the biggest risks.</p>
- </div>
+ <h2>What can go wrong</h2>
  <div class="rows">
   <div><h3>NIGHT can fall hard</h3><p>NIGHT is the only backing. In simulations, the system had no loss when NIGHT fell 50% in one hour. A fall of 70% cost up to 7.3% of all debt, and FDN could then be worth less than a&nbsp;dollar.</p></div>
   <div><h3>You can lose part of your NIGHT</h3><p>If you borrow the maximum, your vault is unsafe once NIGHT falls more than 20%. Closing it costs you 8% to 12.3% of the debt that is closed. In 2026, NIGHT once fell 45% within a&nbsp;day.</p></div>

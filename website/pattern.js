@@ -1,5 +1,5 @@
 // Draws the banknote patterns. Each <canvas data-pattern="name"> gets the drawing with that name below.
-// The rings and the band move for everyone, also when animations are off in the system. The Pause button stops them.
+// The rings, the band and the price around one dollar move for everyone, also when animations are off in the system. The Pause button stops them.
 
 const TAU = Math.PI * 2;
 
@@ -158,6 +158,20 @@ const drawings = {
     x.globalCompositeOperation = 'source-over'; x.lineWidth = 1; x.strokeText(text, left, H - 3);
   },
 
+  // 8. the price of FDN: a band that goes above and below a straight line, which is one dollar. After 1200 units it starts again
+  dollar(x, W, H, t) {
+    const u = H / 260, again = 1200 * u, L = W + again;
+    const price = X => { const a = X / again * TAU; return 130 - 66 * Math.sin(2 * a + .5) - 14 * Math.sin(a) - 12 * Math.sin(3 * a + 2); };
+    const edge = (y, a, len) => X => u * (price(X) + y + a * Math.cos(X / (len * u) * TAU));
+    const long = picture('dollar', L, H, p => {
+      strip(p, L, edge(-34, 5, 60), edge(2, 6, 60), 48 * u, 11);
+      strip(p, L, edge(2, 6, 60), edge(33, 5, 60), 40 * u, 9);
+    });
+    x.drawImage(long, -(t * 12 % again), 0, L, H);
+    colour(x, W, H, ink(x, 0, 0, W, 0));
+    x.fillStyle = '#edf3ef'; x.fillRect(0, Math.round(H / 2 * dots()) / dots(), W, 1);
+  },
+
   // 10. a band that is not finished: all lines above step 1 (built), half of them above step 2 (next), and a few after that
   progress(x, W, H) {
     const u = H / 126, step = W / 5;
@@ -172,7 +186,7 @@ const drawings = {
   },
 };
 
-const moving = ['rings', 'band'];
+const moving = ['rings', 'band', 'dollar'];
 
 // the button on the first screen stops the movement, and starts it again where it stopped (menu.js also looks at "stopped")
 const wake = [];
