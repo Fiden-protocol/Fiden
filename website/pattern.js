@@ -9,10 +9,10 @@ const line = () => innerWidth < 900 ? .65 : .88;
 // how many dots of the screen go in one pixel of the page; more than 2 cannot be seen
 const dots = () => Math.min(devicePixelRatio, 2);
 
-// the green to blue ink of every pattern
+// the white to grey ink of every pattern
 function ink(x, x0, y0, x1, y1) {
   const g = x.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, '#3cc08f'); g.addColorStop(.5, '#38b3b6'); g.addColorStop(1, '#6b9be6');
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.5, '#d6d6d6'); g.addColorStop(1, '#b0b0b0');
   return g;
 }
 
@@ -169,7 +169,7 @@ const drawings = {
     });
     x.drawImage(long, -(t * 12 % again), 0, L, H);
     colour(x, W, H, ink(x, 0, 0, W, 0));
-    x.fillStyle = '#edf3ef'; x.fillRect(0, Math.round(H / 2 * dots()) / dots(), W, 1);
+    x.fillStyle = '#fff'; x.fillRect(0, Math.round(H / 2 * dots()) / dots(), W, 1);
   },
 
   // 10. a band that is not finished: all lines above step 1 (built), half of them above step 2 (next), and a few after that
