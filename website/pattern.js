@@ -1,8 +1,7 @@
 // Draws the banknote patterns. Each <canvas data-pattern="name"> gets the drawing with that name below.
-// People who turned animations off see them standing still. Add #move to the address to see them move anyway.
+// The rings and the band move for everyone, also when animations are off in the system. The Pause button stops them.
 
 const TAU = Math.PI * 2;
-const still = matchMedia('(prefers-reduced-motion:reduce)').matches && location.hash !== '#move';
 
 // the lines are a little thinner on phones
 const line = () => innerWidth < 900 ? .55 : .72;
@@ -137,11 +136,11 @@ const drawings = {
 
 const moving = ['rings', 'band'];
 
-// the button on the first screen stops the movement, and starts it again where it stopped
+// the button on the first screen stops the movement, and starts it again where it stopped (menu.js also looks at "stopped")
 const wake = [];
 let stopped = 0, lost = 0;
 const button = document.querySelector('.pause');
-button.hidden = still;
+button.hidden = false;
 button.addEventListener('click', () => {
   if (stopped) { lost += performance.now() - stopped; stopped = 0; wake.forEach(ask => ask()); }
   else stopped = performance.now();
@@ -150,7 +149,7 @@ button.addEventListener('click', () => {
 });
 
 for (const c of document.querySelectorAll('canvas[data-pattern]')) {
-  const name = c.dataset.pattern, x = c.getContext('2d'), moves = moving.includes(name) && !still;
+  const name = c.dataset.pattern, x = c.getContext('2d'), moves = moving.includes(name);
   let visible = false, waiting = 0;
   const draw = t => {
     waiting = 0;
@@ -167,5 +166,5 @@ for (const c of document.querySelectorAll('canvas[data-pattern]')) {
   if (name === 'number') document.fonts.load('700 100px "Frank Ruhl Libre"', '0123456789%\u2013').then(ask);
   // draw when the size changes, and keep moving only while the pattern is on the screen
   new ResizeObserver(ask).observe(c);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) ask(); }).observe(c);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && moves) ask(); }).observe(c);
 }
