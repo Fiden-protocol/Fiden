@@ -19,7 +19,9 @@ for (const what of process.argv.slice(2)) { try {
   if (what === 'repay') { await f.open(a, 10_000, 300); tx = await f.repayTx(a, 100); }
   if (what === 'withdraw') { await f.open(a, 10_000, 300); tx = await f.build(a, 'withdraw', [fdn(100), a.to(), f.today(), f.k()]); }
   if (what === 'daily') { await f.open(a, 10_000, 300); w.tick(86400); for (let j = 0; j < 4; j++) await f.price(0.1); tx = await f.dailyTx(b); }
-  if (what === 'post') { w.tick(300); tx = await f.build(f.posters[0], 'post', [usd(0.1), 1000n, f.now()]); }
+  if (what === 'post') { w.tick(300); tx = await f.postTx(f.posters[0], 0.1, 1000); }
+  if (what === 'price') { w.tick(300); for (const p of f.posters.slice(0, 5)) ok(await f.post(p, 0.1)); tx = await f.settleTx(f.posters.slice(0, 5)); }
+  if (what === 'replace') { const n = w.user('new'); const args = () => [f.id(f.posters[2]), f.id(n), f.now()]; await f.price(0.1); ok(await f.run(f.founder, 'manage', args())); w.tick(7 * 86400 + 10); tx = await f.build(b, 'manage', args()); }
   if (what === 'liquidate') { await f.open(b, 50_000, 1500); await f.open(a, 26_000, 1000); await f.calm(0.075); tx = await f.liqTx(b, a, 500); }
   if (what === 'redeem') { await f.open(b, 50_000, 1500); await f.open(a, 26_000, 1000); tx = await f.redeemTx(b, a, 500); }
   log = []; const t = Date.now(); const q = await tx.raw.prove(provider, L.CostModel.initialCostModel());

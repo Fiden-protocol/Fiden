@@ -12,7 +12,7 @@ import CompactStandardLibrary;
 export struct Vault { coll: Uint<64>, debt: Uint<18>, owed: Uint<64>, mark: Uint<48> }
 export struct Day { open: Uint<48>, close: Uint<48> }
 export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, calm: Uint<8>, seen: Uint<8> }
-export struct Posts { count: Uint<8>, start: Uint<64>, p1: Uint<64>, p2: Uint<64>, d1: Uint<40>, d2: Uint<40>, id1: Bytes<32>, id2: Bytes<32> }
+export struct Post { price: Uint<64>, depth: Uint<40>, time: Uint<64> }
 export struct Marks { interest: Uint<64>, fees: Uint<64>, redeemed: Uint<64> }
 export struct Change { leaves: Bytes<32>, joins: Bytes<32>, ready: Uint<64> }
 
@@ -38,7 +38,7 @@ export ledger marks: Marks;
 // prices
 export ledger prices: Map<Uint<32>, Price>;
 export ledger lastPrice: Uint<32>;
-export ledger posts: Posts;
+export ledger posts: Map<Bytes<32>, Post>; // the last record of each poster
 export ledger posters: Set<Bytes<32>>;
 // the few things a person controls
 export ledger founderKey: Bytes<32>;
@@ -51,7 +51,7 @@ export ledger moduleUsed: Map<Bytes<32>, Counter>;
 witness secret(): Bytes<32>;
 witness divmod(n: Uint<200>, d: Uint<100>): [Uint<100>, Uint<100>];
 
-constructor(founder: Bytes<32>, feeders: Vector<4, Bytes<32>>, start: Uint<64>, startRate: Uint<16>, day: Uint<32>, price: Uint<64>, depth: Uint<40>, now: Uint<64>) {
+constructor(founder: Bytes<32>, feeders: Vector<7, Bytes<32>>, start: Uint<64>, startRate: Uint<16>, day: Uint<32>, price: Uint<64>, depth: Uint<40>, now: Uint<64>) {
   founderKey = disclose(founder);
   for (const f of feeders) { assert(!posters.member(disclose(f)), "same poster twice"); posters.insert(disclose(f)); }
   growth = disclose(start); limit = disclose(start); rate = disclose(startRate); lastDay = disclose(day);
@@ -70,8 +70,8 @@ circuit up(n: Uint<200>, d: Uint<100>): Uint<100> {
   assert(r < d && q * d + r == n, "bad division");
   return r == 0 ? q : (q + 1) as Uint<100>;
 }
-circuit min64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? a : b; }
-circuit max64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? b : a; }
+pure circuit min64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? a : b; }
+pure circuit max64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? b : a; }
 export pure circuit idOf(sk: Bytes<32>): Bytes<32> { return persistentHash<Vector<2, Bytes<32>>>([pad(32, "fiden:id"), sk]); }
 circuit me(): Bytes<32> { return disclose(idOf(secret())); }
 circuit clock(now: Uint<64>): Uint<64> {
@@ -275,33 +275,46 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
 }
 
 // ---------- prices ----------
-// There are four posters. Any three of them make one price, so one may lie and one may be silent.
-// The middle price counts. The third post stores it.
-circuit middle(a: Uint<64>, b: Uint<64>, c: Uint<64>): Uint<64> { return max64(min64(a, b), min64(max64(a, b), c)); }
-export circuit post(price: Uint<64>, depth: Uint<40>, now: Uint<64>): [] {
-  const id = me(); const p = disclose(price); const q = disclose(depth); const t = clock(now); const k = lastPrice; const s = prices.lookup(k); const r = posts;
-  assert(posters.member(id), "not a price poster");
-  assert(p > 0, "no price");
+// There are seven posters. Each one writes only their own record, so all seven can send at the same moment.
+// Any five fresh records make one price, so two posters may lie while two others are silent.
+// The middle price counts.
+pure circuit middle(a: Uint<64>, b: Uint<64>, c: Uint<64>): Uint<64> { return max64(min64(a, b), min64(max64(a, b), c)); }
+// The lowest and the highest of the first four can never be the middle of five, so they are left out.
+export pure circuit middleOfFive(a: Uint<64>, b: Uint<64>, c: Uint<64>, d: Uint<64>, e: Uint<64>): Uint<64> {
+  return middle(max64(min64(a, b), min64(c, d)), min64(max64(a, b), max64(c, d)), e);
+}
+// A record counts once: only after the last price, and for 5 minutes.
+circuit fresh(id: Bytes<32>, since: Uint<64>, t: Uint<64>): Post {
+  const r = posts.lookup(id);
+  assert(r.time > since && r.time <= t && t <= r.time + 300, "post not fresh");
+  return r;
+}
+circuit settle(w: Vector<5, Bytes<32>>, t: Uint<64>): [] {
+  const k = lastPrice; const s = prices.lookup(k);
   assert(t >= s.time + 300, "too soon");
-  const going = r.count > 0 && r.start > s.time && t <= r.start + 300;
-  if (!going) { posts = Posts { count: 1, start: t, p1: p, p2: 0, d1: q, d2: 0, id1: id, id2: default<Bytes<32>> }; }
-  else {
-    assert(id != r.id1 && id != r.id2, "already posted");
-    if (r.count == 1) { posts = Posts { count: 2, start: r.start, p1: r.p1, p2: p, d1: r.d1, d2: q, id1: r.id1, id2: id }; }
-    else {
-      const m = middle(r.p1, r.p2, p);
-      const stale = s.time + 3600 < t;
-      const lo = up(s.price * 90, 100) as Uint<64>; const hi = down(s.price * 110, 100) as Uint<64>;
-      const hit = !stale && (m < lo || m > hi);
-      const v = stale ? m : max64(lo, min64(hi, m));
-      const k2 = (k + 1) as Uint<32>;
-      prices.insert(k2, Price { price: v, prev: stale ? v : s.price, depth: middle(r.d1, r.d2, q) as Uint<40>, time: t,
-        calm: (hit || stale ? 0 : s.calm >= 3 ? 3 : s.calm + 1) as Uint<8>, seen: (stale ? 1 : s.seen >= 3 ? 3 : s.seen + 1) as Uint<8> });
-      if (k2 >= 50) { prices.remove((k2 - 50) as Uint<32>); }
-      lastPrice = k2;
-      posts = default<Posts>;
-    }
-  }
+  assert(w[0] != w[1] && w[0] != w[2] && w[0] != w[3] && w[0] != w[4] && w[1] != w[2] && w[1] != w[3] && w[1] != w[4] && w[2] != w[3] && w[2] != w[4] && w[3] != w[4], "same poster twice");
+  const a = fresh(w[0], s.time, t); const b = fresh(w[1], s.time, t); const c = fresh(w[2], s.time, t); const d = fresh(w[3], s.time, t); const e = fresh(w[4], s.time, t);
+  const m = middleOfFive(a.price, b.price, c.price, d.price, e.price);
+  const stale = s.time + 3600 < t;
+  const lo = up(s.price * 90, 100) as Uint<64>; const hi = down(s.price * 110, 100) as Uint<64>;
+  const hit = !stale && (m < lo || m > hi);
+  const v = stale ? m : max64(lo, min64(hi, m));
+  const k2 = (k + 1) as Uint<32>;
+  prices.insert(k2, Price { price: v, prev: stale ? v : s.price, depth: middleOfFive(a.depth, b.depth, c.depth, d.depth, e.depth) as Uint<40>, time: t,
+    calm: (hit || stale ? 0 : s.calm >= 3 ? 3 : s.calm + 1) as Uint<8>, seen: (stale ? 1 : s.seen >= 3 ? 3 : s.seen + 1) as Uint<8> });
+  if (k2 >= 50) { prices.remove((k2 - 50) as Uint<32>); }
+  lastPrice = k2;
+}
+// Two jobs in one function, to keep the contract small enough to deploy.
+// With a price: a poster writes their own record. This reads nothing that others change.
+// With price 0: anyone turns the records of the five posters in `who` into the next price.
+export circuit post(price: Uint<64>, depth: Uint<40>, who: Vector<5, Bytes<32>>, now: Uint<64>): [] {
+  const p = disclose(price); const t = clock(now);
+  if (p > 0) {
+    const id = me();
+    assert(posters.member(id), "not a price poster");
+    posts.insert(id, Post { price: p, depth: disclose(depth), time: t });
+  } else { settle(disclose(who), t); }
 }
 
 // ---------- founder ----------
@@ -323,7 +336,7 @@ export circuit manage(leaves: Bytes<32>, joins: Bytes<32>, now: Uint<64>): [] {
     pausedUntil = (t + 864000) as Uint<64>;
   } else {
     if (c.ready > 0 && c.leaves == a && c.joins == b && t >= c.ready) {
-      posters.remove(a); posters.insert(b); change = default<Change>;
+      posters.remove(a); posts.remove(a); posters.insert(b); change = default<Change>;
     } else {
       assert(me() == founderKey, "not the founder");
       assert(posters.member(a) && !posters.member(b), "wrong posters");

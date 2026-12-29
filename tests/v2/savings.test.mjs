@@ -1,4 +1,4 @@
-// Version 2 on a running version 1: the savings functions are added with the update key (2 of 3).
+// Version 2 on a running version 1: the savings functions are added with the update keys (3 of 5).
 import { start, each as mk, load, L, rnd, NET, ok, eq, refused, done, fdn, E6 } from '../lib/fiden.mjs';
 const f = await start(); const { w } = f; const each = mk(f); const V = await load('savings'); const A = f.C.mod;
 const a = w.user('a'), b = w.user('b'), z = w.user('saver'); await f.open(a, 60_000, 2000); await f.open(b, 60_000, 2000); await f.send(a, z, fdn(1500)); await f.nextDay(0.1, 2);
@@ -6,10 +6,10 @@ const ver = () => new L.ContractOperationVersion('v4'); const ins = (n) => new L
 const upd = (ups, ks, c) => { let m = new L.MaintenanceUpdate(f.a, ups, c); ks.forEach((i) => (m = m.addSignature(BigInt(i), L.signData(f.keys[i], m.dataToSign)))); return L.Transaction.fromParts(NET, undefined, undefined, L.Intent.new(w.date(w.time + 3600)).addMaintenanceUpdate(m)); };
 const ups = () => [new L.VerifierKeyRemove('daily', ver()), ins('daily'), ins('save'), ins('unsave')];
 const before = JSON.stringify([f.at(a), f.fdnOf(z), f.s().lent], (_, x) => (typeof x === 'bigint' ? String(x) : x));
-let one = ''; try { const r = w.apply(upd(ups(), [0], 0n)); one = r.type === 'success' ? 'ACCEPTED' : 'refused'; } catch { one = 'refused'; } eq(one, 'refused', 'one key alone');
-ok(w.apply(upd(ups(), [0, 2], 0n)));
+let two = ''; try { const r = w.apply(upd(ups(), [0, 1], 0n)); two = r.type === 'success' ? 'ACCEPTED' : 'refused'; } catch { two = 'refused'; } eq(two, 'refused', 'two keys');
+ok(w.apply(upd(ups(), [0, 2, 4], 0n)));
 class Both { constructor(x) { this.circuits = { ...new A.Contract(x).circuits, ...new V.mod.Contract(x).circuits }; } } w.contracts[f.a] = { name: 'both', vks: { ...f.C.vks, ...V.vks }, mod: { ...A, Contract: Both } };
-eq(JSON.stringify([f.at(a), f.fdnOf(z), f.s().lent], (_, x) => (typeof x === 'bigint' ? String(x) : x)), before, 'vaults, wallets and totals after the update'); console.log('  ok   UPDATE: 1 key is refused, 2 of 3 add savings; vaults, wallets and the token are unchanged');
+eq(JSON.stringify([f.at(a), f.fdnOf(z), f.s().lent], (_, x) => (typeof x === 'bigint' ? String(x) : x)), before, 'vaults, wallets and totals after the update'); console.log('  ok   UPDATE: 2 keys are refused, 3 of 5 add savings; vaults, wallets and the token are unchanged');
 const pad = (t) => new Uint8Array(Buffer.from(t.padEnd(32, '\0'))); const sc = L.rawTokenType(pad('fiden:sfdn'), f.a); const M = () => f.s().modules; const look = (m, k) => (m.member(k) ? m.lookup(k) : 0n);
 const shares = () => (f.s().moduleUsed.member(pad('fiden:save:shares')) ? f.s().moduleUsed.lookup(pad('fiden:save:shares')) : 0n); const num = (x) => (typeof x === 'bigint' ? x : x.read());
 const value = (d = f.today()) => M().lookup(V.mod.pureCircuits.saveKey(d)); const pot = () => look(M(), pad('fiden:save:pot'));

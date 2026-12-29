@@ -7,10 +7,10 @@ export const wit = (u) => ({ secret: ({ privateState }) => [privateState, u.secr
 const DAY = 86400;
 export async function start({ ceiling = 100_000, price = 0.1, depth = 10_000_000, rate = 500 } = {}) {
   const w = new World(1_800_000_000 - (1_800_000_000 % DAY) + 3600);
-  const C = await load('fiden'); const founder = w.user('founder'); const posters = [1, 2, 3, 4].map((i) => w.user('poster' + i));
+  const C = await load('fiden'); const founder = w.user('founder'); const posters = [1, 2, 3, 4, 5, 6, 7].map((i) => w.user('poster' + i));
   const id = (u) => C.mod.pureCircuits.idOf(u.secret); const now = () => BigInt(w.time); const today = () => BigInt(Math.floor(w.time / DAY));
-  const keys = [1, 2, 3].map(() => L.sampleSigningKey()); // the update key: 2 of 3
-  const dep = await w.deploy(C, [id(founder), posters.map(id), BigInt(ceiling), BigInt(rate), today(), usd(price), BigInt(depth), now()], { witnesses: wit(founder), authority: new L.ContractMaintenanceAuthority(keys.map((k) => L.signatureVerifyingKey(k)), 2, 0n) });
+  const keys = [1, 2, 3, 4, 5].map(() => L.sampleSigningKey()); // the update key: 3 of 5
+  const dep = await w.deploy(C, [id(founder), posters.map(id), BigInt(ceiling), BigInt(rate), today(), usd(price), BigInt(depth), now()], { witnesses: wit(founder), authority: new L.ContractMaintenanceAuthority(keys.map((k) => L.signatureVerifyingKey(k)), 3, 0n) });
   const a = dep.address; const color = L.rawTokenType(new Uint8Array(Buffer.from('fiden:fdn'.padEnd(32, '\0'))), a);
   const f = {
     w, a, C, founder, posters, id, now, today, keys, color, cost: dep.cost, depth, minted: 0n,
@@ -38,8 +38,10 @@ export async function start({ ceiling = 100_000, price = 0.1, depth = 10_000_000
     counters: () => { const s = f.s(); return [s.lent, s.redeemed, s.interestBig, s.interestSmall, s.feesBig, s.feesSmall, s.lost]; },
     dailyTx: (u, o = {}) => f.build(u, 'daily', [o.day ?? today(), ...(o.c ?? f.counters()), o.k ?? f.k()]), daily: async (u = founder, o) => w.apply(await f.dailyTx(u, o)),
     pause: (u) => f.run(u, 'manage', [new Uint8Array(32), new Uint8Array(32), now()]),
-    post: (p, x, dp = f.depth) => f.run(p, 'post', [usd(x), BigInt(dp), now()]),
-    async price(x, dp = f.depth) { w.tick(300); for (const p of posters.slice(0, 3)) ok(await f.post(p, x, dp)); return Number(f.px().price) / 1e8; },
+    postTx: (p, x, dp = f.depth) => f.build(p, 'post', [usd(x), BigInt(dp), Array(5).fill(new Uint8Array(32)), now()]), post: async (p, x, dp) => w.apply(await f.postTx(p, x, dp)),
+    settleTx: (ps, by = founder) => f.build(by, 'post', [0n, 0n, ps.map(id), now()]), settle: async (ps, by) => w.apply(await f.settleTx(ps, by)),
+    // five of the seven posters, a different five each time
+    async price(x, dp = f.depth) { w.tick(300); const r = Number(f.k()); const ps = [0, 1, 2, 3, 4].map((i) => posters[(r + i) % 7]); for (const p of ps) ok(await f.post(p, x, dp)); ok(await f.settle(ps)); return Number(f.px().price) / 1e8; },
     async calm(x) { for (let i = 0; i < 60; i++) { await f.price(x); const s = f.px(); if (s.price === usd(x) && s.prev === usd(x) && s.calm >= 3n && s.seen >= 3n) return; } throw new Error('never calm'); },
     // jump to the next day: prices come back, then the daily update
     async nextDay(x, n = 1) { for (let i = 0; i < n; i++) { w.tick(DAY); for (let j = 0; j < 4; j++) await f.price(x); ok(await f.daily()); } },

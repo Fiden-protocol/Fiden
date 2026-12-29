@@ -16,7 +16,7 @@ import CompactStandardLibrary;
 export struct Vault { coll: Uint<64>, debt: Uint<18>, owed: Uint<64>, mark: Uint<48> }
 export struct Day { open: Uint<48>, close: Uint<48> }
 export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, calm: Uint<8>, seen: Uint<8> }
-export struct Posts { count: Uint<8>, start: Uint<64>, p1: Uint<64>, p2: Uint<64>, d1: Uint<40>, d2: Uint<40>, id1: Bytes<32>, id2: Bytes<32> }
+export struct Post { price: Uint<64>, depth: Uint<40>, time: Uint<64> }
 export struct Marks { interest: Uint<64>, fees: Uint<64>, redeemed: Uint<64> }
 export struct Change { leaves: Bytes<32>, joins: Bytes<32>, ready: Uint<64> }
 
@@ -42,7 +42,7 @@ export ledger marks: Marks;
 // prices
 export ledger prices: Map<Uint<32>, Price>;
 export ledger lastPrice: Uint<32>;
-export ledger posts: Posts;
+export ledger posts: Map<Bytes<32>, Post>; // the last record of each poster
 export ledger posters: Set<Bytes<32>>;
 // the few things a person controls
 export ledger founderKey: Bytes<32>;
@@ -55,7 +55,7 @@ export ledger moduleUsed: Map<Bytes<32>, Counter>;
 witness secret(): Bytes<32>;
 witness divmod(n: Uint<200>, d: Uint<100>): [Uint<100>, Uint<100>];
 
-constructor(founder: Bytes<32>, feeders: Vector<4, Bytes<32>>, start: Uint<64>, startRate: Uint<16>, day: Uint<32>, price: Uint<64>, depth: Uint<40>, now: Uint<64>) {
+constructor(founder: Bytes<32>, feeders: Vector<7, Bytes<32>>, start: Uint<64>, startRate: Uint<16>, day: Uint<32>, price: Uint<64>, depth: Uint<40>, now: Uint<64>) {
   founderKey = disclose(founder);
   for (const f of feeders) { assert(!posters.member(disclose(f)), "same poster twice"); posters.insert(disclose(f)); }
   growth = disclose(start); limit = disclose(start); rate = disclose(startRate); lastDay = disclose(day);
@@ -74,8 +74,8 @@ circuit up(n: Uint<200>, d: Uint<100>): Uint<100> {
   assert(r < d && q * d + r == n, "bad division");
   return r == 0 ? q : (q + 1) as Uint<100>;
 }
-circuit min64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? a : b; }
-circuit max64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? b : a; }
+pure circuit min64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? a : b; }
+pure circuit max64(a: Uint<64>, b: Uint<64>): Uint<64> { return a < b ? b : a; }
 export pure circuit idOf(sk: Bytes<32>): Bytes<32> { return persistentHash<Vector<2, Bytes<32>>>([pad(32, "fiden:id"), sk]); }
 circuit me(): Bytes<32> { return disclose(idOf(secret())); }
 circuit clock(now: Uint<64>): Uint<64> {
@@ -221,9 +221,3 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
   assert(!prices.member((kk + 1) as Uint<32>), "there is a newer price");
   limit = blockTimeLte((p.time + 3600) as Uint<64>) ? min64(g2, (p.depth * 4) as Uint<64>) : limit;
 }
-
-// ---------- prices ----------
-// There are four posters. Any three of them make one price, so one may lie and one may be silent.
-// The middle price counts. The third post stores it.
-circuit middle(a: Uint<64>, b: Uint<64>, c: Uint<64>): Uint<64> { return max64(min64(a, b), min64(max64(a, b), c)); }
-

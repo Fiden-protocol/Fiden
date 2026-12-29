@@ -19,7 +19,7 @@ flowchart LR
     Owner[Vault owner] -- locks NIGHT --> Vault[(Public vault)]
     Vault -- issues FDN --> Wallets[Private payments in FDN]
     Wallets -- repay or redeem --> Vault
-    Posters[Four price posters] -- price of NIGHT --> Vault
+    Posters[Seven price posters] -- price of NIGHT --> Vault
     Liquidator -- closes unsafe vaults --> Vault
 ```
 
@@ -78,8 +78,8 @@ Then run this in the folder of this repository:
 
 ```bash
 npm ci
-COMPACTC=/path/to/compactc npm run build   # about one minute
-npm test                                   # about two minutes
+COMPACTC=/path/to/compactc npm run build   # about two minutes
+npm test                                   # about ten minutes
 ```
 
 On Windows, keep the repository inside the WSL file system and not under `/mnt/c`.
