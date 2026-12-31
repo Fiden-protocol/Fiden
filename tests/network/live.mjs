@@ -1,0 +1,46 @@
+// Every function of Fiden on a REAL Midnight node that runs on this computer: real blocks, real proofs, real DUST fees,
+// real time. The users have no DUST: a sponsor pays. Takes about 30 minutes, because a price can move only once in 5 minutes.
+import fs from 'node:fs'; import { Chain } from '../lib/chain.mjs'; import { start, load, FIRST, LATER, ok, eq, fdn, usd, L, rnd, E6 } from '../lib/fiden.mjs';
+const H = (process.env.NODE_DIR ?? 'node') + '/'; const sponsors = JSON.parse(fs.readFileSync(H + 'sponsors.json')).map((s) => ({ dustSeed: new Uint8Array(Buffer.from(s.dust, 'hex')), nightKey: { tag: 'schnorr', value: s.night } }));
+const w = await Chain.open(H + 'genesis', sponsors); const t0 = Date.now(); const clock = () => ((Date.now() - t0) / 60000).toFixed(1).padStart(5) + 'm'; const say = (...x) => console.log(clock(), ...x);
+let pass = 0, fail = 0; const step = async (name, fn) => { const s = Date.now(); try { const r = await fn(); pass++; say('ok  ', name, `(${((Date.now() - s) / 1000).toFixed(0)}s)`, r ?? ''); return true; } catch (e) { fail++; say('FAIL', name, String(e?.stack ?? e).slice(0, 500)); return false; } };
+const line = (r) => `block ${r.block}, proof ${r.proof?.toFixed(0)}s + ${r.sponsor?.toFixed(0)}s for the fee, fee ${r.fee?.toFixed(2)} DUST, ${r.bytes} bytes`;
+const good = (r) => { if (r.type !== 'success') throw new Error(r.type + ' ' + (r.error ?? '')); return line(r); };
+// several transactions made against the same state, proven one by one, and sent at the same moment
+const together = async (txs) => { const ready = []; for (const t of txs) ready.push(await w.finish(await t)); await w.sync(); const sent = await Promise.all(ready.map((x) => w.submit(x))); const out = []; for (let i = 0; i < ready.length; i++) out.push(sent[i].error ? { type: 'refused', error: sent[i].error } : await w.landed(ready[i])); return out; };
+const blocks = (rs) => 'blocks ' + rs.map((r) => r.block ?? 'none').join(' ') + ', fees ' + rs.map((r) => r.fee?.toFixed(2)).join(' ') + ' DUST';
+const no = async (p, why) => { let r; try { r = await p; } catch (e) { if (why && !String(e.message).includes(why)) throw e; return 'refused before sending: ' + String(e.message).slice(0, 70); } if (r.type === 'success') throw new Error('this was accepted'); return 'refused by the node: ' + String(r.error).slice(0, 90); };
+let f; const day = BigInt(Math.floor(w.time / 86400));
+if (!await step('deploy with 8 functions', async () => { f = await start({ world: w, later: [], circuits: FIRST, firstDay: day - 1n, depth: 10_000_000 }); return f.a.slice(0, 12) + '… ' + line(w.lastResult); })) process.exit(1);
+await step('two of five keys cannot add functions', () => no(w.apply(f.update(LATER.map((n) => f.insert(n)), [0, 1]))));
+await step('three of five keys add the other 6', async () => good(await w.apply(f.update(LATER.map((n) => f.insert(n))))));
+await step('daily update', async () => good(await f.daily()));
+const [a, b, c, k, z] = ['a', 'b', 'c', 'keeper', 'holder'].map((n) => w.user(n));
+if (!await step('NIGHT for four users', async () => { for (const [u, m] of [[a, 13_000], [b, 60_000], [c, 26_000], [k, 200_000]]) await w.give(u, fdn(m)); })) process.exit(1);
+await step('DEPOSIT, four at the same moment', async () => { const r = await together([[a, 13_000], [b, 60_000], [c, 26_000], [k, 200_000]].map(([u, m]) => f.run === undefined ? null : f.build(u, 'deposit', [fdn(m)]))); r.forEach(good); return blocks(r); });
+await step('MINT, four at the same moment', async () => { const r = await together([f.mintTx(a, 500), f.mintTx(b, 2000), f.mintTx(c, 1000), f.mintTx(k, 4000)]); r.forEach(good); f.books(); return blocks(r); });
+await step('mint below 250% is refused', () => no(f.mint(a, 200), 'below 250%'));
+await step('PRIVATE PAYMENT of 1,500 FDN', async () => { await f.send(b, z, fdn(1500)); eq(f.fdnOf(z), fdn(1500)); const [last] = w.log.slice(-1); return 'block ' + last.block; });
+await step('REPAY and WITHDRAW', async () => { const x = good(await f.repay(b, 100)); await w.sync(); const y = good(await f.withdraw(b, fdn(1000))); return x + ' / ' + y; });
+let r1, r2; await step('REQUEST: a holder without a vault asks 500 FDN from b, the keeper 300 from b, at the same moment', async () => { r1 = f.ticket(z, b, 500, f.now() + 240n); r2 = f.ticket(k, b, 300, f.now() + 240n); const r = await together([f.askTx(r1), f.askTx(r2)]); r.forEach(good); f.books(); return blocks(r); });
+await step('collecting before a new price is refused', () => no(f.collect(r1, { k: 0n }), 'price'));
+const price = async (x) => { await w.sync(); const s = f.px(); const at = Math.max(Number(s.time) + 200, r1 && f.k() === 0n ? Number(r1.time) + 5 : 0); await w.until(at); const ps = f.posters.slice(Number(f.k()) % 3, (Number(f.k()) % 3) + 5); const r = await together(ps.map((p) => f.postTx(p, x))); r.forEach(good); await w.until(Number(s.time) + 306); const q = await f.settle(ps); good(q); return { posts: r, price: q }; };
+await step('POST and PRICE: five posters at the same moment, then the price', async () => { const r = await price(0.1); return 'posts in ' + blocks(r.posts) + '; price: ' + line(r.price); });
+await step('COLLECT, two from the same vault', async () => { const n0 = w.night(z), d0 = f.at(b).debt; const x = good(await f.collect(r1)); await w.sync(); good(await f.collect(r2)); eq(f.at(b).debt, d0 - 800n); f.books(); return `${Number(w.night(z) - n0) / 1e6} NIGHT for 500 FDN; ${x}`; });
+await step('price falls to $0.09', async () => { await price(0.05); return '$' + Number(f.px().price) / 1e8; });
+await step('no new loans in a fast fall', () => no(f.mint(k, 10), 'not calm'));
+await step('price falls to $0.081', async () => { await price(0.05); return '$' + Number(f.px().price) / 1e8; });
+await step('a healthy vault cannot be liquidated', () => no(f.liq(k, a, 0), 'healthy'));
+let r3; await step('REQUEST for 400 FDN from vault a, before it falls too far', async () => { r3 = f.ticket(z, a, 400, f.now() + 120n); return good(await w.apply(await f.askTx(r3))); });
+await step('price falls to $0.0729', async () => { await price(0.05); return '$' + Number(f.px().price) / 1e8; });
+await step('price falls to $0.06561', async () => { await price(0.05); return '$' + Number(f.px().price) / 1e8; });
+await step('LIQUIDATE vault a and TAKEOVER of half of vault c at the same moment', async () => { const s = f.now(), v = f.at(k).debt, n0 = w.night(k); const r = await together([f.liqTx(k, a, 0), f.takeoverTx(k, c, 500)]); const got = Number(w.night(k) - n0) / 1e6; const res = blocks(r) + ` ${got} NIGHT for the liquidator, ${Number(f.now() - s)}s from start to finish; ` + r.map((q) => q.type + ' ' + (q.error ?? '')).join(' | '); if (r[0].type !== 'success') throw new Error(res); if (r[1].type !== 'success') { await w.sync(); good(await f.takeover(k, c, 500)); } eq(f.at(a).debt, 0n); eq(f.at(k).debt, v + 500n); f.books(); return res; });
+await step('REFUND: vault a is closed, so the holder gets the FDN back', async () => { const d0 = f.fdnOf(z); const x = good(await f.refund(r3)); f.books(); return `${Number(f.fdnOf(z) - d0) / 1e6} FDN back; ${x}`; });
+await step('MANAGE: the founder pauses new FDN, nobody else can', async () => { const x = await no(f.pause(a), 'not the founder'); return x + ' / ' + good(await f.pause(f.founder)); });
+await step('the state on the node is the same as the state here', async () => { const s = await w.sameState(f.a); if (!s.same) throw new Error(JSON.stringify(s)); return s.real / 2 + ' bytes'; });
+const V = await load('end'); const NEW = ['finish', 'cancel', 'fix', 'close', 'open', 'exchange']; const A = f.C.mod;
+await step('THE END: three of five keys add the 6 end functions and remove mint, request and daily', async () => { const x = good(await w.apply(f.update([...NEW.map((n) => f.insert(n, V.vks[n])), f.removeOp('mint'), f.removeOp('request'), f.removeOp('daily')], [1, 2, 4]))); class Both { constructor(y) { this.circuits = { ...new A.Contract(y).circuits, ...new V.mod.Contract(y).circuits }; } } w.contracts[f.a] = { name: 'both', vks: { ...f.C.vks, ...V.vks }, mod: { ...A, Contract: Both } }; return x; });
+await step('THE END: finish', async () => good(await f.run(z, 'finish', [f.today(), f.now()])));
+await step('THE END: cancel (share of the reserve for vault c)', async () => good(await f.run(z, 'cancel', [f.id(c)])));
+await step('the state on the node is still the same', async () => { const s = await w.sameState(f.a); if (!s.same) throw new Error(JSON.stringify(s)); return s.real / 2 + ' bytes'; });
+say(`${pass} steps ok, ${fail} failed`); process.exit(fail ? 1 : 0);

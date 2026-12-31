@@ -11,9 +11,11 @@ import CompactStandardLibrary;
 
 export struct Vault { coll: Uint<64>, debt: Uint<18>, owed: Uint<64>, mark: Uint<48> }
 export struct Day { open: Uint<48>, close: Uint<48> }
-export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, calm: Uint<8>, seen: Uint<8> }
+// `first` is the time of the oldest of the five posts behind a price
+export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, first: Uint<64>, calm: Uint<8>, seen: Uint<8> }
 export struct Post { price: Uint<64>, depth: Uint<40>, time: Uint<64> }
 export struct Marks { interest: Uint<64>, fees: Uint<64>, redeemed: Uint<64> }
+export struct Request { amount: Uint<18>, time: Uint<64> }
 export struct Change { leaves: Bytes<32>, joins: Bytes<32>, ready: Uint<64> }
 
 // changed by users
@@ -21,6 +23,8 @@ export ledger vaults: Map<Bytes<32>, Vault>;
 export ledger lent: Counter;          // whole FDN owed by all vaults
 export ledger redeemed: Counter;      // whole FDN ever redeemed
 export ledger lost: Counter;          // whole FDN ever lost in liquidations
+export ledger requests: Map<Bytes<32>, Request>; // redemptions that wait for a price; the vault is hidden in the key
+export ledger pending: Counter;       // whole FDN in those requests: already burned, but still counted as debt
 export ledger interestBig: Counter;   // interest ever paid: hundreds of FDN
 export ledger interestSmall: Counter; // and cents
 export ledger feesBig: Counter;       // redemption fees and penalties ever paid
@@ -29,6 +33,7 @@ export ledger feesSmall: Counter;
 export ledger days: Map<Uint<32>, Day>;
 export ledger lastDay: Uint<32>;
 export ledger rate: Uint<16>;
+export ledger average: Uint<32>;      // running average of the daily redemptions, in millionths of all debt
 export ledger growth: Uint<64>;       // the growth limit
 export ledger limit: Uint<64>;        // what `mint` checks: the lower of growth limit and market limit
 export ledger buffer: Uint<64>;       // cents
@@ -56,7 +61,7 @@ constructor(founder: Bytes<32>, feeders: Vector<7, Bytes<32>>, start: Uint<64>, 
   for (const f of feeders) { assert(!posters.member(disclose(f)), "same poster twice"); posters.insert(disclose(f)); }
   growth = disclose(start); limit = disclose(start); rate = disclose(startRate); lastDay = disclose(day);
   days.insert(disclose(day), Day { open: 0, close: disclose(startRate) as Uint<48> });
-  prices.insert(0, Price { price: disclose(price), prev: disclose(price), depth: disclose(depth), time: disclose(now), calm: 3, seen: 3 });
+  prices.insert(0, Price { price: disclose(price), prev: disclose(price), depth: disclose(depth), time: disclose(now), first: disclose(now), calm: 3, seen: 3 });
 }
 
 // ---------- helpers ----------
@@ -85,10 +90,10 @@ circuit dayOf(day: Uint<32>): Day {
   assert(blockTimeGte((d * 86400) as Uint<64>) && blockTimeLt((d * 86400 + 93600) as Uint<64>), "wrong day");
   return days.lookup(d);
 }
-// A price record never changes either. It can be used for 20 minutes.
-circuit freshPrice(k: Uint<32>): Price {
+// A price record never changes either. Loans can use it for 20 minutes, liquidations for 10.
+circuit freshPrice(k: Uint<32>, seconds: Uint<16>): Price {
   const p = prices.lookup(disclose(k));
-  assert(blockTimeLte((p.time + 1200) as Uint<64>), "price too old");
+  assert(blockTimeLte((p.time + seconds) as Uint<64>), "price too old");
   return p;
 }
 // Interest up to the end of the day, in millionths. rate/10,000 per year, 365 days: x 100/365 = 20/73.
@@ -97,7 +102,7 @@ circuit owedAt(v: Vault, close: Uint<48>): Uint<64> {
   return (v.owed + up(v.debt * (close - v.mark) * 20, 73)) as Uint<64>;
 }
 circuit safe(coll: Uint<64>, total: Uint<64>, k: Uint<32>): [] {
-  const p = freshPrice(k);
+  const p = freshPrice(k, 1200);
   assert(p.calm >= 3, "price not calm");
   assert(coll * min64(p.price, p.prev) * 10 >= total * 2500000000, "below 250%");
 }
@@ -109,6 +114,7 @@ circuit piece(n: Uint<18>, k: Uint<4>): Uint<16> {
   return (rest > 65535 ? 65535 : rest) as Uint<16>;
 }
 circuit lentUp(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.increment(p); } } }
+circuit pendingDown(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { pending.decrement(p); } } }
 circuit lentDown(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.decrement(p); } } }
 circuit color(): Bytes<32> { return tokenType(pad(32, "fiden:fdn"), kernel.self()); }
 circuit burn(coin: ShieldedCoinInfo, amount: Uint<100>): [] {
@@ -177,7 +183,7 @@ export circuit withdraw(amount: Uint<64>, to: UserAddress, day: Uint<32>, k: Uin
 // The liquidator burns 104% of the debt that is closed and receives NIGHT worth 8% more than that.
 // If the vault holds too little, they receive everything and burn its value divided by 1.08.
 export circuit liquidate(vault: Bytes<32>, amount: Uint<18>, coin: ShieldedCoinInfo, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
-  const v = disclose(vault); const old = vaults.lookup(v); const p = freshPrice(k); const d = dayOf(day);
+  const v = disclose(vault); const old = vaults.lookup(v); const p = freshPrice(k, 600); const d = dayOf(day);
   const owed = owedAt(old, d.close); const total = (old.debt * 1000000 + owed) as Uint<64>;
   assert(total > 0, "no debt");
   assert(p.seen >= 3, "price just returned");
@@ -201,24 +207,104 @@ export circuit liquidate(vault: Bytes<32>, amount: Uint<18>, coin: ShieldedCoinI
   addFees((pay - paid * 1000000) as Uint<64>);
   sendUnshielded(nativeToken(), out, right<ContractAddress, UserAddress>(disclose(to)));
 }
-// 1.005 FDN gives $1.00 of NIGHT from a vault, and $0.985 if that vault is at 300% or more.
-export circuit redeem(vault: Bytes<32>, amount: Uint<18>, coin: ShieldedCoinInfo, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
-  const v = disclose(vault); const n = disclose(amount); const old = vaults.lookup(v); const d = dayOf(day);
-  const kk = disclose(k); const p = prices.lookup(kk);
-  assert((p.seen >= 3 && blockTimeLte((p.time + 1200) as Uint<64>)) || (blockTimeGte((p.time + 2592000) as Uint<64>) && !prices.member((kk + 1) as Uint<32>)), "price too old");
-  assert(n > 0 && n <= old.debt && n * 10 >= old.debt, "redeem 10% to 100% of the debt");
-  assert(n == old.debt || old.debt - n >= 100, "leave nothing, or at least 100 FDN");
+// The owner of another vault takes over 25% to 100% of an unsafe debt, with NIGHT worth 108% of it.
+// No FDN is burned and no NIGHT is sold. The price does not have to be calm, because in a crash it never is:
+// nothing leaves the contract, so a price that is behind the market cannot be used to take NIGHT out.
+export circuit takeover(vault: Bytes<32>, amount: Uint<18>, day: Uint<32>, k: Uint<32>): [] {
+  const v = disclose(vault); const mine = me(); const p = freshPrice(k, 600); const d = dayOf(day);
+  assert(v != mine, "this is your own vault");
+  const old = vaults.lookup(v); const own = vaults.lookup(mine);
   const owed = owedAt(old, d.close); const total = (old.debt * 1000000 + owed) as Uint<64>;
-  assert(old.coll * p.price >= total * 115000000, "liquidate this vault instead");
+  assert(total > 0, "no debt");
+  assert(p.seen >= 3, "price just returned");
+  assert(old.coll * max64(p.price, p.prev) < total * 200000000, "vault is healthy");
+  const all = old.debt <= 500 || old.coll * p.price < total * 150000000;
+  const want = disclose(amount);
+  assert(all || (want * 4 >= old.debt && want * 2 <= old.debt + 1), "take over 25% to 50%");
+  const n = all ? old.debt : want;
+  const part = (n * 1000000 + owed) as Uint<64>;
+  const gets = down(part * 108000000, p.price) as Uint<64>;
+  assert(gets <= old.coll, "the vault holds too little: liquidate it");
+  const coll = (own.coll + gets) as Uint<64>; const debt = own.debt + n;
+  const mineOwed = (owedAt(own, d.close) + owed) as Uint<64>;
+  assert(debt >= 100 && debt <= 250000, "debt must be 100 to 250,000 FDN");
+  assert(coll * min64(p.price, p.prev) * 10 >= (debt * 1000000 + mineOwed) * 2500000000, "below 250%");
+  vaults.insert(v, Vault { coll: (old.coll - gets) as Uint<64>, debt: (old.debt - n) as Uint<18>, owed: 0, mark: d.close });
+  vaults.insert(mine, Vault { coll: coll, debt: debt as Uint<18>, owed: mineOwed, mark: d.close });
+}
+
+// ---------- redemption: ask, then collect ----------
+// 1.005 FDN gives $1.00 of NIGHT from a vault, and $0.985 if that vault is at 300% or more.
+// The price is the first one that is made completely after the request, so nobody knows it when they ask.
+export pure circuit requestId(vault: Bytes<32>, owner: Bytes<32>, salt: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<4, Bytes<32>>>([pad(32, "fiden:redeem"), vault, owner, salt]);
+}
+// Burns the FDN. The vault stays hidden. `now` may not lie in the past, or old prices could be used.
+export circuit request(vault: Bytes<32>, amount: Uint<18>, salt: Bytes<32>, coin: ShieldedCoinInfo, now: Uint<64>): [] {
+  const n = disclose(amount); const t = disclose(now);
+  assert(blockTimeLte(t) && blockTimeGte((t - 600) as Uint<64>), "wrong clock");
+  assert(n > 0, "nothing to redeem");
+  const id = disclose(requestId(vault, idOf(secret()), salt));
+  assert(!requests.member(id), "same request twice");
   burn(coin, n * 1005000);
+  requests.insert(id, Request { amount: n, time: t });
+  for (const i of 0 .. 4) { const x = piece(n, i); if (x > 0) { pending.increment(x); } }
+}
+// The first price after the request. If prices stopped for 30 days, the last known price.
+circuit priceFor(asked: Uint<64>, k: Uint<32>): Price {
+  const kk = disclose(k); const p = prices.lookup(kk);
+  if (p.first > asked) { assert(prices.lookup((kk - 1) as Uint<32>).first <= asked, "not the first price after the request"); }
+  else { assert(blockTimeGte((p.time + 2592000) as Uint<64>) && !prices.member((kk + 1) as Uint<32>), "no price after the request yet"); }
+  return p;
+}
+pure circuit canPay(v: Vault, n: Uint<18>, total: Uint<64>, price: Uint<64>): Boolean {
+  return n <= v.debt && n * 10 >= v.debt && (n == v.debt || v.debt >= n + 100) && v.coll * price >= total * 115000000;
+}
+export circuit collect(vault: Bytes<32>, salt: Bytes<32>, to: UserAddress, day: Uint<32>, k: Uint<32>): [] {
+  const v = disclose(vault); const id = disclose(requestId(vault, idOf(secret()), salt));
+  const r = requests.lookup(id); const n = r.amount; const p = priceFor(r.time, k);
+  const old = vaults.lookup(v); const d = dayOf(day);
+  const owed = owedAt(old, d.close); const total = (old.debt * 1000000 + owed) as Uint<64>;
+  assert(canPay(old, n, total, p.price), "this vault cannot pay: use refund");
   const high = max64(p.price, p.prev);
   const usd = old.coll * high >= total * 300000000 ? n * 98500000000000 : n * 100000000000000;
   const out = down(usd, high) as Uint<64>;
+  requests.remove(id); pendingDown(n);
   vaults.insert(v, Vault { coll: (old.coll - out) as Uint<64>, debt: (old.debt - n) as Uint<18>, owed: owed, mark: d.close });
   lentDown(n);
   for (const i of 0 .. 4) { const x = piece(n, i); if (x > 0) { redeemed.increment(x); } }
   addFees((n * 5000) as Uint<64>);
   sendUnshielded(nativeToken(), out, right<ContractAddress, UserAddress>(disclose(to)));
+}
+// No price within a day: everything comes back, and the vault stays hidden.
+// The vault cannot pay at the price of the request: the FDN comes back without the fee, and never worth more than the NIGHT
+// would be now (`last` is a recent price). With a full refund somebody could empty the vault on purpose with a second request,
+// and so choose afterwards: NIGHT when it has risen, FDN when it has fallen.
+export circuit refund(noPrice: Boolean, vault: Bytes<32>, salt: Bytes<32>, nonce: Bytes<32>, day: Uint<32>, k: Uint<32>, last: Uint<32>): [] {
+  const id = disclose(requestId(vault, idOf(secret()), salt)); const r = requests.lookup(id); const n = r.amount;
+  if (disclose(noPrice)) {
+    const kk = disclose(k);
+    assert(blockTimeGte((r.time + 86400) as Uint<64>) && prices.lookup(kk).first <= r.time && !prices.member((kk + 1) as Uint<32>), "there is a price, or it is too soon");
+  } else {
+    const v = disclose(vault); const p = priceFor(r.time, k); const d = dayOf(day);
+    if (vaults.member(v)) { const old = vaults.lookup(v); assert(!canPay(old, n, (old.debt * 1000000 + owedAt(old, d.close)) as Uint<64>, p.price), "this vault can pay"); }
+    const j = disclose(last); const q = prices.lookup(j); const high = max64(p.price, p.prev); const low = min64(high, min64(q.price, q.prev));
+    assert(blockTimeLte((q.time + 1200) as Uint<64>) || (blockTimeGte((q.time + 2592000) as Uint<64>) && !prices.member((j + 1) as Uint<32>)), "price too old");
+    const back = down(n * 1000000 * low, high) as Uint<64>;
+    requests.remove(id); pendingDown(n);
+    addFees((n * 1005000 - back) as Uint<64>);
+    mintTo(back, nonce);
+    return [];
+  }
+  requests.remove(id); pendingDown(n);
+  mintTo((n * 1005000) as Uint<64>, nonce);
+}
+// A request that nobody settles for 30 days goes to the reserve. Anyone can send this.
+export circuit lapse(id: Bytes<32>): [] {
+  const i = disclose(id); const r = requests.lookup(i);
+  assert(blockTimeGte((r.time + 2592000) as Uint<64>) && prices.lookup(lastPrice).first > r.time, "too soon");
+  requests.remove(i); pendingDown(r.amount);
+  addFees((r.amount * 1005000) as Uint<64>);
 }
 
 // ---------- once a day, by anyone ----------
@@ -241,9 +327,12 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
 
   // 1. interest rate: follows redemptions, the sign that FDN is worth less than a dollar
   const x = (R - m.redeemed) as Uint<64>;
-  const raised = x > 0 && x * 20 >= L ? oldRate + 100 : x > 0 && x * 100 >= L ? oldRate + 25 : oldRate as Uint<17>;
-  const lower = x * 1000 < L || x == 0;
-  const next = (lower ? (oldRate >= 305 ? oldRate - 5 : 300) : raised > 2000 ? 2000 : raised) as Uint<16>;
+  const share = down(x * 1000000, L + x > 0 ? L + x : 1);                            // redeemed today, in millionths of all debt before it
+  const avg = down(average * 6 + share, 7) as Uint<32>;                              // m + (q - m) / 7
+  const low = avg < 10000 ? avg : 10000; const top = avg < 50000 ? avg : 50000;      // the curve bends at 1% and stops at 5%
+  const goal = 300 + down(low * 3, 100) + down((top - low) * 35, 1000);              // 3% to 6%, then to 20%
+  const next = (goal > oldRate + 100 ? oldRate + 100 : goal) as Uint<16>;            // at most one point higher each day
+  average = avg;
   const last = days.lookup(lastDay);
   const open = (last.close + oldRate * (d - lastDay - 1)) as Uint<48>; // missed days cost the old rate
   days.insert(d, Day { open: open, close: (open + next) as Uint<48> });
@@ -255,8 +344,8 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
   marks = Marks { interest: interest as Uint<64>, fees: fees as Uint<64>, redeemed: R };
   const open1 = (X - covered) as Uint<64>;
   const full = buffer >= L * 5;                              // 5% of all debt, in cents
-  // the founder earns only on the first 5% of interest, so nobody at Fiden gains from a higher rate
-  const mine = (open1 > 0 ? 0 : down(newInterest * (full ? 8 : 5) * 500, (next > 500 ? next : 500) * 10)) as Uint<64>;
+  // development earns nothing below a reserve of 1%, and only on the first 3% of interest, so nobody gains from a higher rate
+  const mine = (open1 > 0 || buffer < L ? 0 : down(newInterest * (full ? 8 : 5) * 300, next * 10)) as Uint<64>;
   const pot = (buffer + newFees + (newInterest - mine)) as Uint<64>;
   const pays = min64(open1, down(pot, 100) as Uint<64>);
   buffer = (pot - pays * 100) as Uint<64>;
@@ -279,6 +368,7 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
 // Any five fresh records make one price, so two posters may lie while two others are silent.
 // The middle price counts.
 pure circuit middle(a: Uint<64>, b: Uint<64>, c: Uint<64>): Uint<64> { return max64(min64(a, b), min64(max64(a, b), c)); }
+pure circuit min5(a: Uint<64>, b: Uint<64>, c: Uint<64>, d: Uint<64>, e: Uint<64>): Uint<64> { return min64(min64(min64(a, b), min64(c, d)), e); }
 // The lowest and the highest of the first four can never be the middle of five, so they are left out.
 export pure circuit middleOfFive(a: Uint<64>, b: Uint<64>, c: Uint<64>, d: Uint<64>, e: Uint<64>): Uint<64> {
   return middle(max64(min64(a, b), min64(c, d)), min64(max64(a, b), max64(c, d)), e);
@@ -300,9 +390,10 @@ circuit settle(w: Vector<5, Bytes<32>>, t: Uint<64>): [] {
   const hit = !stale && (m < lo || m > hi);
   const v = stale ? m : max64(lo, min64(hi, m));
   const k2 = (k + 1) as Uint<32>;
-  prices.insert(k2, Price { price: v, prev: stale ? v : s.price, depth: middleOfFive(a.depth, b.depth, c.depth, d.depth, e.depth) as Uint<40>, time: t,
+  prices.insert(k2, Price { price: v, prev: stale ? v : s.price, depth: middleOfFive(a.depth, b.depth, c.depth, d.depth, e.depth) as Uint<40>, time: t, first: min5(a.time, b.time, c.time, d.time, e.time),
     calm: (hit || stale ? 0 : s.calm >= 3 ? 3 : s.calm + 1) as Uint<8>, seen: (stale ? 1 : s.seen >= 3 ? 3 : s.seen + 1) as Uint<8> });
-  if (k2 >= 50) { prices.remove((k2 - 50) as Uint<32>); }
+  // 31 days of prices stay, so that a redemption can be collected for 30 days
+  if (k2 >= 9000) { prices.remove((k2 - 9000) as Uint<32>); }
   lastPrice = k2;
 }
 // Two jobs in one function, to keep the contract small enough to deploy.

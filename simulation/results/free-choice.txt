@@ -1,0 +1,3 @@
+after 1 hour  complete refund: -0.20% of the large request on average | refund that falls with NIGHT: -0.59%
+after 1 day   complete refund: 1.23% of the large request on average | refund that falls with NIGHT: -0.67%
+after 7 days  complete refund: 4.71% of the large request on average | refund that falls with NIGHT: -0.64%

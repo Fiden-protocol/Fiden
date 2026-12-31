@@ -1,7 +1,8 @@
 // Builds contracts/v2/savings.compact from version 1: the same contract state, with only the functions that version 2 adds or replaces.
 const fs=require('fs');const D=require('path').join(__dirname,'..','contracts')+'/';let s=fs.readFileSync(D+'v1/fiden.compact','utf8');const rep=(a,b)=>{if(!s.includes(a))throw new Error('missing '+a.slice(0,60));s=s.replace(a,()=>b)};
-for(const c of['deposit','mint','repay','withdraw','liquidate','redeem','post','claim','manage'])rep('export circuit '+c+'(','circuit '+c+'(');
-s=s.replace(/^circuit (deposit|mint|repay|withdraw|liquidate|redeem|post|settle|fresh|claim|manage)\([\s\S]*?\n\}\n/gm,'');
+{const a=s.indexOf('// The owner of another vault takes over'),b=s.indexOf('// ---------- once a day, by anyone ----------');if(a<0||b<a)throw new Error('redemption part');s=s.slice(0,a)+'\n'+s.slice(b)}
+for(const c of['deposit','mint','repay','withdraw','liquidate','post','claim','manage'])rep('export circuit '+c+'(','circuit '+c+'(');
+s=s.replace(/^circuit (deposit|mint|repay|withdraw|liquidate|post|settle|fresh|claim|manage)\([\s\S]*?\n\}\n/gm,'');
 rep('// ---------- once a day, by anyone ----------',`// ---------- version 2: savings ----------
 // One sFDN is a share. Its value only rises, once a day, and is paid from interest that borrowers really paid.
 // Everything lives in the two maps that version 1 left empty.
@@ -30,7 +31,7 @@ rep('  const newInterest = (interest - m.interest) as Uint<64>; const newFees','
 rep('  // 3. debt ceiling',`  // 2b. savings: each day one thirtieth of the pot, at most 20% a year
   const S = disclose(shares); const key = disclose(saveKey(d));
   if (!moduleUsed.member(saveShares())) { moduleUsed.insertDefault(saveShares()); }
-  const most = (S + down(S, 50) + 1000) as Uint<64>;
+  const most = (S + down(S, 50) + 100) as Uint<64>; // room for people who join while this is on its way
   assert(!moduleUsed.lookup(saveShares()).lessThan(S) && moduleUsed.lookup(saveShares()).lessThan(most), "wrong savings total");
   const lastKey = disclose(saveKey(before));
   const value = modules.member(lastKey) ? modules.lookup(lastKey) : 1000000000000 as Uint<64>;
@@ -49,7 +50,6 @@ rep(`// ---------- vault owner ----------
 rep(`// ---------- anyone ----------
 // The liquidator burns 104% of the debt that is closed and receives NIGHT worth 8% more than that.
 // If the vault holds too little, they receive everything and burn its value divided by 1.08.
-// 1.005 FDN gives $1.00 of NIGHT from a vault, and $0.985 if that vault is at 300% or more.
 
 `,'');
 rep(`// ---------- founder ----------

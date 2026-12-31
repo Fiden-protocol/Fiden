@@ -44,20 +44,20 @@ Privacy grows with the number of users. With only a few users, guessing is easy.
 
 | Part | State |
 |---|---|
-| Vaults, prices, debt limit, interest, liquidation, redemption | Built and tested offline |
-| Savings (version 2) | First part built and tested offline |
-| Newer rules of the whitepaper | **Not built yet** |
-| App, public testnet, audit, mainnet | Not started |
+| All rules of version 1 in the whitepaper | Built and tested offline. What needs no wait of days was also tested on a private Midnight node |
+| Savings (version 2) and the orderly end | Built and tested, added to a running contract with three of five update keys |
+| Other ideas for version 2: more collateral, liquidation pool, view keys, hidden vaults | **Not built** |
+| App, programs for posters and liquidators, public testnet, audit, mainnet | Not started |
 
-The whitepaper is ahead of the code. The missing rules are redemption in two steps, takeover of unsafe vaults, the new interest curve, newer prices for liquidations, the new division of interest, and the orderly end. The [test report](docs/technical/test-report.md#differences-between-the-prototype-and-the-whitepaper) compares them one by one.
+Two rules for redemptions changed in the code and in the whitepaper, because tests showed a weakness. The [test report](docs/technical/test-report.md#rules-that-changed-after-the-tests) explains them.
 
 ## Folders
 
 | Folder | Content |
 |---|---|
 | [`contracts/v1`](contracts/v1/fiden.compact) | The contract, version 1 |
-| [`contracts/v2`](contracts/v2/savings.compact) | The savings functions that can be added to version 1. This file is generated: change version 1 or `scripts/make-savings.cjs` instead |
-| [`tests`](tests) | Tests that run the contract on Midnight's own ledger code, without a network |
+| [`contracts/v2`](contracts/v2) | Functions that can be added to version 1: savings, and the orderly end. These files are generated: change version 1, `scripts/make-savings.cjs` or `scripts/make-end.cjs` instead |
+| [`tests`](tests) | Tests that run the contract on Midnight's own ledger code, without a network. `tests/network` uses a private Midnight node instead |
 | [`simulation`](simulation) | Stress tests of the economic rules on real NIGHT prices, with data and results |
 | [`scripts`](scripts) | Build and test scripts |
 | [`docs`](docs) | Whitepaper and test report |
@@ -78,8 +78,8 @@ Then run this in the folder of this repository:
 
 ```bash
 npm ci
-COMPACTC=/path/to/compactc npm run build   # about two minutes
-npm test                                   # about ten minutes
+COMPACTC=/path/to/compactc npm run build   # about five minutes
+npm test                                   # about fifteen minutes
 ```
 
 On Windows, keep the repository inside the WSL file system and not under `/mnt/c`.
@@ -89,6 +89,8 @@ On Windows, keep the repository inside the WSL file system and not under `/mnt/c
 
 ```bash
 node tests/v1/known-limits.mjs             # known weaknesses of the prototype
+node tests/v1/choice.mjs                   # why a refund falls with the price of NIGHT
+node tests/v1/big-state.mjs                # a contract with 9,000 prices and thousands of vaults
 node tests/v1/measure-fees.mjs             # fee and block share of each action
 node tests/v1/measure-size.mjs             # size of a deployment
 MS=60000 SEED=7 HARD=1 node tests/v1/random.test.mjs   # random actions with crashes
@@ -110,9 +112,10 @@ node parameters.mjs      # other ratios and market limits
 node growth.mjs          # growth from 100,000 FDN
 node old-prices.mjs      # profit from old prices
 node rate-attack.mjs     # pushing the interest rate up on purpose
+node free-choice.mjs     # why a refund falls with the price of NIGHT
 ```
 
-The outputs used in the whitepaper are in [`simulation/results`](simulation/results). The prices in `simulation/data` come from the public interface of Binance. In that folder, `node download.mjs` downloads them again, and `node market-depth.mjs` measures how much NIGHT the market can absorb now.
+The outputs used in the whitepaper and the test report are in [`simulation/results`](simulation/results). The prices in `simulation/data` come from the public interface of Binance. In that folder, `node download.mjs` downloads them again, and `node market-depth.mjs` measures how much NIGHT the market can absorb now.
 
 ## Feedback
 

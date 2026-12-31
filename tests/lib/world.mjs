@@ -94,7 +94,7 @@ export class World {
     const dep = new L.ContractDeploy(full);
     const tx = L.Transaction.fromParts(NET, undefined, undefined, L.Intent.new(this.date(this.time + 3600)).addDeploy(dep));
     const cost = tx.cost(L.LedgerParameters.initialParameters());
-    const r = this.apply(tx, { limits: false });
+    const r = await this.apply(tx, { limits: false });
     if (r.type !== 'success') throw new Error('deploy: ' + r.error);
     this.contracts[dep.address] = c;
     return { address: dep.address, cost };
@@ -187,7 +187,7 @@ export class World {
     for (const seg of [0, 1]) for (const [t, v] of tx.imbalances(seg)) if (t.tag !== 'dust' && v !== 0n) left.push(`${t.tag}:${v}`);
     if (left.length) throw new Error('unbalanced: ' + left.join(', '));
     const fin = tx.eraseProofs(); fin.result = result; fin.parts = tr.join(''); fin.calls = calls.length;
-    fin.priced = tx.cost(params); fin.raw = tx; // raw: still provable
+    fin.priced = tx.cost(params); fin.raw = tx; fin.payer = payer; // raw: still provable
     return fin;
   }
   // Gives every call a larger gas budget than it needs now. Without it, a call is refused when a

@@ -15,9 +15,11 @@ import CompactStandardLibrary;
 
 export struct Vault { coll: Uint<64>, debt: Uint<18>, owed: Uint<64>, mark: Uint<48> }
 export struct Day { open: Uint<48>, close: Uint<48> }
-export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, calm: Uint<8>, seen: Uint<8> }
+// `first` is the time of the oldest of the five posts behind a price
+export struct Price { price: Uint<64>, prev: Uint<64>, depth: Uint<40>, time: Uint<64>, first: Uint<64>, calm: Uint<8>, seen: Uint<8> }
 export struct Post { price: Uint<64>, depth: Uint<40>, time: Uint<64> }
 export struct Marks { interest: Uint<64>, fees: Uint<64>, redeemed: Uint<64> }
+export struct Request { amount: Uint<18>, time: Uint<64> }
 export struct Change { leaves: Bytes<32>, joins: Bytes<32>, ready: Uint<64> }
 
 // changed by users
@@ -25,6 +27,8 @@ export ledger vaults: Map<Bytes<32>, Vault>;
 export ledger lent: Counter;          // whole FDN owed by all vaults
 export ledger redeemed: Counter;      // whole FDN ever redeemed
 export ledger lost: Counter;          // whole FDN ever lost in liquidations
+export ledger requests: Map<Bytes<32>, Request>; // redemptions that wait for a price; the vault is hidden in the key
+export ledger pending: Counter;       // whole FDN in those requests: already burned, but still counted as debt
 export ledger interestBig: Counter;   // interest ever paid: hundreds of FDN
 export ledger interestSmall: Counter; // and cents
 export ledger feesBig: Counter;       // redemption fees and penalties ever paid
@@ -33,6 +37,7 @@ export ledger feesSmall: Counter;
 export ledger days: Map<Uint<32>, Day>;
 export ledger lastDay: Uint<32>;
 export ledger rate: Uint<16>;
+export ledger average: Uint<32>;      // running average of the daily redemptions, in millionths of all debt
 export ledger growth: Uint<64>;       // the growth limit
 export ledger limit: Uint<64>;        // what `mint` checks: the lower of growth limit and market limit
 export ledger buffer: Uint<64>;       // cents
@@ -60,7 +65,7 @@ constructor(founder: Bytes<32>, feeders: Vector<7, Bytes<32>>, start: Uint<64>, 
   for (const f of feeders) { assert(!posters.member(disclose(f)), "same poster twice"); posters.insert(disclose(f)); }
   growth = disclose(start); limit = disclose(start); rate = disclose(startRate); lastDay = disclose(day);
   days.insert(disclose(day), Day { open: 0, close: disclose(startRate) as Uint<48> });
-  prices.insert(0, Price { price: disclose(price), prev: disclose(price), depth: disclose(depth), time: disclose(now), calm: 3, seen: 3 });
+  prices.insert(0, Price { price: disclose(price), prev: disclose(price), depth: disclose(depth), time: disclose(now), first: disclose(now), calm: 3, seen: 3 });
 }
 
 // ---------- helpers ----------
@@ -89,10 +94,10 @@ circuit dayOf(day: Uint<32>): Day {
   assert(blockTimeGte((d * 86400) as Uint<64>) && blockTimeLt((d * 86400 + 93600) as Uint<64>), "wrong day");
   return days.lookup(d);
 }
-// A price record never changes either. It can be used for 20 minutes.
-circuit freshPrice(k: Uint<32>): Price {
+// A price record never changes either. Loans can use it for 20 minutes, liquidations for 10.
+circuit freshPrice(k: Uint<32>, seconds: Uint<16>): Price {
   const p = prices.lookup(disclose(k));
-  assert(blockTimeLte((p.time + 1200) as Uint<64>), "price too old");
+  assert(blockTimeLte((p.time + seconds) as Uint<64>), "price too old");
   return p;
 }
 // Interest up to the end of the day, in millionths. rate/10,000 per year, 365 days: x 100/365 = 20/73.
@@ -101,7 +106,7 @@ circuit owedAt(v: Vault, close: Uint<48>): Uint<64> {
   return (v.owed + up(v.debt * (close - v.mark) * 20, 73)) as Uint<64>;
 }
 circuit safe(coll: Uint<64>, total: Uint<64>, k: Uint<32>): [] {
-  const p = freshPrice(k);
+  const p = freshPrice(k, 1200);
   assert(p.calm >= 3, "price not calm");
   assert(coll * min64(p.price, p.prev) * 10 >= total * 2500000000, "below 250%");
 }
@@ -113,6 +118,7 @@ circuit piece(n: Uint<18>, k: Uint<4>): Uint<16> {
   return (rest > 65535 ? 65535 : rest) as Uint<16>;
 }
 circuit lentUp(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.increment(p); } } }
+circuit pendingDown(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { pending.decrement(p); } } }
 circuit lentDown(n: Uint<18>): [] { for (const k of 0 .. 4) { const p = piece(n, k); if (p > 0) { lent.decrement(p); } } }
 circuit color(): Bytes<32> { return tokenType(pad(32, "fiden:fdn"), kernel.self()); }
 circuit burn(coin: ShieldedCoinInfo, amount: Uint<100>): [] {
@@ -174,9 +180,12 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
 
   // 1. interest rate: follows redemptions, the sign that FDN is worth less than a dollar
   const x = (R - m.redeemed) as Uint<64>;
-  const raised = x > 0 && x * 20 >= L ? oldRate + 100 : x > 0 && x * 100 >= L ? oldRate + 25 : oldRate as Uint<17>;
-  const lower = x * 1000 < L || x == 0;
-  const next = (lower ? (oldRate >= 305 ? oldRate - 5 : 300) : raised > 2000 ? 2000 : raised) as Uint<16>;
+  const share = down(x * 1000000, L + x > 0 ? L + x : 1);                            // redeemed today, in millionths of all debt before it
+  const avg = down(average * 6 + share, 7) as Uint<32>;                              // m + (q - m) / 7
+  const low = avg < 10000 ? avg : 10000; const top = avg < 50000 ? avg : 50000;      // the curve bends at 1% and stops at 5%
+  const goal = 300 + down(low * 3, 100) + down((top - low) * 35, 1000);              // 3% to 6%, then to 20%
+  const next = (goal > oldRate + 100 ? oldRate + 100 : goal) as Uint<16>;            // at most one point higher each day
+  average = avg;
   const before = lastDay; const last = days.lookup(before);
   const open = (last.close + oldRate * (d - lastDay - 1)) as Uint<48>; // missed days cost the old rate
   days.insert(d, Day { open: open, close: (open + next) as Uint<48> });
@@ -191,8 +200,8 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
   marks = Marks { interest: interest as Uint<64>, fees: fees as Uint<64>, redeemed: R };
   const open1 = (X - covered) as Uint<64>;
   const full = buffer >= L * 5;                              // 5% of all debt, in cents
-  // the founder earns only on the first 5% of interest, so nobody at Fiden gains from a higher rate
-  const mine = (open1 > 0 ? 0 : down(newInterest * (full ? 8 : 5) * 500, (next > 500 ? next : 500) * 10)) as Uint<64>;
+  // development earns nothing below a reserve of 1%, and only on the first 3% of interest, so nobody gains from a higher rate
+  const mine = (open1 > 0 || buffer < L ? 0 : down(newInterest * (full ? 8 : 5) * 300, next * 10)) as Uint<64>;
   const pot = (buffer + newFees + (newInterest - mine)) as Uint<64>;
   const pays = min64(open1, down(pot, 100) as Uint<64>);
   buffer = (pot - pays * 100) as Uint<64>;
@@ -202,7 +211,7 @@ export circuit daily(day: Uint<32>, total: Uint<64>, out: Uint<64>, inBig: Uint<
   // 2b. savings: each day one thirtieth of the pot, at most 20% a year
   const S = disclose(shares); const key = disclose(saveKey(d));
   if (!moduleUsed.member(saveShares())) { moduleUsed.insertDefault(saveShares()); }
-  const most = (S + down(S, 50) + 1000) as Uint<64>;
+  const most = (S + down(S, 50) + 100) as Uint<64>; // room for people who join while this is on its way
   assert(!moduleUsed.lookup(saveShares()).lessThan(S) && moduleUsed.lookup(saveShares()).lessThan(most), "wrong savings total");
   const lastKey = disclose(saveKey(before));
   const value = modules.member(lastKey) ? modules.lookup(lastKey) : 1000000000000 as Uint<64>;
