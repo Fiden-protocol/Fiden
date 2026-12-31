@@ -172,12 +172,12 @@ const drawings = {
     x.fillStyle = '#fff'; x.fillRect(0, Math.round(H / 2 * dots()) / dots(), W, 1);
   },
 
-  // 10. a band that is not finished: all lines above step 1 (built), half of them above step 2 (next), and a few after that
+  // 10. a band that is not finished: all lines above steps 1 and 2 (built), half of them above step 3 (next), and a few after that
   progress(x, W, H) {
     const u = H / 126, step = W / 5;
     const wave = (y, a, len) => X => u * (y + a * Math.cos(X / (len * u) * TAU));
     // the lines do not all stop at the same place, as if somebody is still drawing them
-    const end = k => k % 6 === 0 ? W + 2 : step * ((k % 2 ? 1.1 : 2.1) - .3 * (k * 5 % 12) / 12);
+    const end = k => k % 6 === 0 ? W + 2 : step * ((k % 2 ? 2.1 : 3.1) - .3 * (k * 5 % 12) / 12);
     x.strokeStyle = ink(x, 0, 0, W, 0);
     x.lineWidth = line();
     strip(x, W, wave(9, 8, 120), wave(59, 9, 120), 48 * u, 12, end);
