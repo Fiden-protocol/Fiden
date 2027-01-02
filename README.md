@@ -9,6 +9,7 @@ You lock NIGHT, the token of the [Midnight](https://midnight.network) blockchain
 > [!WARNING]
 > **This is a prototype.** It is not audited, it does not run on any public network, and it must not be used with real funds. There is no FDN token to buy. Anyone who offers one is not part of this project.
 
+- [Website](https://fiden-protocol.github.io/Fiden/): a short explanation
 - [Whitepaper](docs/whitepaper/Fiden-whitepaper.pdf) (12 pages): the full design
 - [Test report](docs/technical/test-report.md): what was tested, what was not, and the known weaknesses
 
@@ -61,7 +62,7 @@ Two rules for redemptions changed in the code and in the whitepaper, because tes
 | [`simulation`](simulation) | Stress tests of the economic rules on real NIGHT prices, with data and results |
 | [`scripts`](scripts) | Build and test scripts |
 | [`docs`](docs) | Whitepaper and test report |
-| [`website`](website) | The website: plain HTML, CSS and JavaScript, without a build step. Download the folder and open `index.html` in a browser to see it |
+| [`website`](website) | The [website](https://fiden-protocol.github.io/Fiden/): plain HTML, CSS and JavaScript, without a build step. Each change on `main` goes online by itself |
 
 Start with `contracts/v1/fiden.compact`. The comments at the top explain the units and the main rule of the design. Two names differ from the whitepaper: the *reserve* is `buffer` in the code, and the income for *development* is `founderDue`.
 
